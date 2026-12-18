@@ -126,7 +126,7 @@ it('starts once, shows the reported clause and navigates cached results', () => 
   expect(screen.getByText('Counterfactual 1 of 2')).toBeTruthy();
 });
 
-it('pairs each disk with its replicas and explains lone once per clause', () => {
+it('shows the relaxed clause and uses the reported expressions as headers', () => {
   const { receive, requests } = setup();
   receive('2', {
     originalId: '1',
@@ -151,13 +151,14 @@ it('pairs each disk with its replicas and explains lone once per clause', () => 
       }
     ]
   });
+  expect(screen.getByRole('heading', { name: 'Relaxed clause' })).toBeTruthy();
   const table = screen.getByRole('table', {
     name: 'lone d.copies'
   }) as HTMLTableElement;
   expect(
     [...table.rows].map((row) => [...row.cells].map((c) => c.textContent))
   ).toEqual([
-    ['d', 'd.copies (at most one)'],
+    ['d', 'd.copies'],
     ['inventory/Disk$0', 'inventory/Replica$4\ninventory/Replica$5'],
     ['inventory/Disk$1', 'inventory/Replica$2\ninventory/Replica$3']
   ]);
@@ -170,7 +171,7 @@ it('pairs each disk with its replicas and explains lone once per clause', () => 
   expect(requests).toHaveLength(1);
 });
 
-it('shows empty sets and does not infer a violation from a negated operand', () => {
+it('preserves empty sets and negations across relaxed clauses', () => {
   const { receive } = setup();
   receive('2', {
     originalId: '1',
@@ -203,11 +204,14 @@ it('shows empty sets and does not infer a violation from a negated operand', () 
       }
     ]
   });
+  expect(screen.getByRole('heading', { name: 'Relaxed clauses' })).toBeTruthy();
+  expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(
+    ['r', 'copies.r', 'd', 'd.copies']
+  );
   expect(
-    screen.getByRole('columnheader', { name: /at least one/ })
-  ).toBeTruthy();
+    Array.from(document.querySelectorAll('.cf-rule pre'), (c) => c.textContent)
+  ).toEqual(['some copies.r', 'not lone d.copies']);
   expect(screen.getByRole('cell', { name: 'none' })).toBeTruthy();
-  expect(screen.queryByText(/at most one/)).toBeNull();
 });
 
 it('keeps all assignments and expressions when cases do not share columns', () => {

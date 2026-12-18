@@ -252,10 +252,6 @@
 .cf-values thead code {
   font-weight: 600;
 }
-.cf-values thead span {
-  color: var(--ccd-ink-muted);
-  font-size: 13px;
-}
 .cf-values tbody tr {
   border-top: 1px solid var(--ccd-rule);
 }

@@ -59,11 +59,10 @@ Open the [local viewer](http://localhost:8081/?17100) and run **placement**.
   may still hold. With both rules checked, no counterfactual exists.
   Uncheck one and try again. The optional UNSAT core is also under **Rules**.
 
-Each clause appears with its source location when available. Forge sends
-expanded formulas. For a rule like `all d: Disk | lone d.copies`, the table
-lists each disk that violates the rule under `d` and its replicas under
-`d.copies`. The rule allows at most one replica per disk. An empty result
-appears as `none`.
+Each relaxed clause appears as reported by the provider, with its source
+location when available. Forge sends expanded formulas. For
+`all d: Disk | lone d.copies`, the table shows the bindings of `d` and
+the corresponding values of `d.copies`.
 
 The graph initially highlights all reported evidence. Choose **Highlight**
 beside a clause or select an underlined atom to isolate its part of the

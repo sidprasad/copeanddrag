@@ -36,16 +36,6 @@ function Source({ rule }: { rule: NearMissFormula }) {
 
 type EvaluationItem = BindingCase['evaluations'][number];
 
-// A provider may report the operand of a negation. Only explain a bound
-// when the reported values actually violate it.
-function requirement({ multiplicity, value }: EvaluationItem) {
-  if (!Array.isArray(value)) return;
-  if (multiplicity === 'lone' && value.length > 1) return 'at most one';
-  if (multiplicity === 'some' && !value.length) return 'at least one';
-  if (multiplicity === 'one' && value.length !== 1) return 'exactly one';
-  if (multiplicity === 'no' && value.length) return 'must be empty';
-}
-
 function columnsFor(cases: BindingCase[]) {
   const first = cases[0];
   if (!first?.bindings.length || !first.evaluations.length) return;
@@ -61,14 +51,7 @@ function columnsFor(cases: BindingCase[]) {
     )
   )
     return;
-  const bound = requirement(first.evaluations[0]);
-  return {
-    variable,
-    expression,
-    bound: cases.every((c) => requirement(c.evaluations[0]) === bound)
-      ? bound
-      : undefined
-  };
+  return { variable, expression };
 }
 
 function Evaluation({
@@ -88,7 +71,8 @@ function Evaluation({
     <div>
       {!inTable && (
         <>
-          <Code text={item.expression} /> {omitted ? 'includes' : '='}{' '}
+          <Code text={item.expression} />
+          {omitted ? <br /> : ' = '}
         </>
       )}
       <Code text={text} />
@@ -198,7 +182,6 @@ function Evidence({
               </th>
               <th scope='col'>
                 <Code text={columns.expression} />
-                {columns.bound && <span> ({columns.bound})</span>}
               </th>
             </tr>
           </thead>
@@ -515,9 +498,7 @@ export function NearMissPanel({ datum }: { datum: Datum }) {
       )}
       <div className='cf-evidence-heading'>
         <h3>
-          {violations.length === 1
-            ? 'Violated clause'
-            : `${violations.length} violated clauses`}
+          {violations.length === 1 ? 'Relaxed clause' : 'Relaxed clauses'}
         </h3>
         {select && focus && (
           <button className='cf-link' onClick={() => select()}>
