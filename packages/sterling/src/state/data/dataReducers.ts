@@ -1,12 +1,11 @@
 import { current, PayloadAction } from '@reduxjs/toolkit';
-import { DataState, EvidenceFocus } from './data';
+import { DataState } from './data';
 
-function evidenceFocused(
+function failedSearchCleared(
   state: DataState,
-  { payload: { id, focus } }: PayloadAction<{ id: string; focus?: EvidenceFocus }>
+  { payload }: PayloadAction<string>
 ) {
-  if (focus) state.evidenceFocus[id] = focus;
-  else delete state.evidenceFocus[id];
+  delete state.failedSearches[payload];
 }
 
 /**
@@ -25,6 +24,6 @@ function dumpClicked(state: DataState) {
 
 export default {
   activeDatumSet,
-  evidenceFocused,
+  failedSearchCleared,
   dumpClicked
 };

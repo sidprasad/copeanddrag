@@ -20,6 +20,17 @@ function dataReceived(state: DataState, action: PayloadAction<DataJoinParsed>) {
         const report = datum.nearMiss;
         const request = report && state.searches[report.originalId];
         if (report && request) {
+          // A failed refinement has no diagram of its own. Leave the witness
+          // and its navigation history intact, including if the user moved on.
+          if (
+            report.reason &&
+            state.datumById[request.from]?.nearMiss?.violations
+          ) {
+            state.failedSearches[request.from] = report.keep ?? request.keep;
+            if (datum === last(enter)) activate = false;
+            delete state.searches[report.originalId];
+            return;
+          }
           // Forge can omit keep on a failed search. Preserve the submitted
           // selection on that history entry, without mutating the wire payload.
           state.datumById[id] = {
@@ -28,7 +39,8 @@ function dataReceived(state: DataState, action: PayloadAction<DataJoinParsed>) {
           };
           if (
             state.datumById[request.from]?.nearMiss?.violations &&
-            (report.reason || (report.previous?.length ?? 0) > 1)
+            !report.reason &&
+            (report.previous?.length ?? 0) > 1
           ) {
             state.previousWitness[id] = request.from;
           }
@@ -80,7 +92,7 @@ function dataReceived(state: DataState, action: PayloadAction<DataJoinParsed>) {
         // remove from the datumById object
         delete state.datumById[datumId];
         delete state.previousWitness[datumId];
-        delete state.evidenceFocus[datumId];
+        delete state.failedSearches[datumId];
         delete state.searches[datumId];
 
         // remove from the array of datum ids

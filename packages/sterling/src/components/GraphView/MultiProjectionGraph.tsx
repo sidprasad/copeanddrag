@@ -1,4 +1,3 @@
-import { useEvidenceRenderer } from './useEvidenceRenderer';
 import { DatumParsed } from '@/sterling-connection';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react';
 import type { LayoutState, TransformInfo, NodePositionHint } from './SpyTialGraph';
@@ -70,7 +69,6 @@ const SingleProjectionPane = (props: SingleProjectionPaneProps) => {
   const graphContainerRef = useRef<HTMLDivElement>(null);
   const graphElementRef = useRef<HTMLElementTagNameMap['webcola-cnd-graph'] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const draw = useEvidenceRenderer(datum, graphElementRef, setError);
   const [isLoading, setIsLoading] = useState(true);
   const isInitializedRef = useRef(false);
   const layoutRef = useRef<any>(null);
@@ -191,8 +189,7 @@ const SingleProjectionPane = (props: SingleProjectionPaneProps) => {
           graphElementRef.current.clear();
         }
         graphElementRef.current.setTheme?.(colorModeRef.current);
-        await draw(layoutResult.layout);
-        if (!graphElementRef.current) return;
+        await graphElementRef.current.renderLayout(layoutResult.layout);
         // Re-fit the viewport to this projection's content. The graph otherwise
         // keeps the prior viewport once the user has zoomed/panned, leaving the
         // projection framed by a stale view. (See SpyTialGraph for the rationale.)
@@ -208,7 +205,7 @@ const SingleProjectionPane = (props: SingleProjectionPaneProps) => {
     // colorMode is intentionally NOT a dependency: theme switches re-tint in
     // place via setTheme (effect below) — a full clear()+renderLayout here
     // races spytial-core's WebCola ticks against nulled selections.
-  }, [draw, datum.data, datum.id, cndSpec, timeIndex, projectionType, atomId, atomLabel]);
+  }, [datum.data, datum.id, cndSpec, timeIndex, projectionType, atomId, atomLabel]);
 
   // Create and mount the webcola-cnd-graph element once.
   // useLayoutEffect so the cleanup detaches the element synchronously, ahead of

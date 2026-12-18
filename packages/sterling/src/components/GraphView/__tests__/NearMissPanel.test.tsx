@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  * @jest-environment-options {"customExportConditions":["node","node-addons"]}
  */
-import { StrictMode, useEffect } from 'react';
+import { StrictMode } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore, type Middleware } from '@reduxjs/toolkit';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -18,17 +18,19 @@ import data from '../../../state/data/dataSlice';
 import provider from '../../../state/provider/providerSlice';
 import { useSterlingSelector } from '../../../state/hooks';
 import { selectActiveDatum } from '../../../state/selectors';
-import { useEvidenceRenderer } from '../useEvidenceRenderer';
 import { NearMissPanel } from '../NearMissPanel';
 
-const rules = ['some copies.r', 'lone d.copies'].map((text, i) => ({
+const rules = [
+  'all n: Node | n not in n.^next',
+  'all n: Node | some n.next'
+].map((text, i) => ({
   text,
-  file: 'storage.frg',
+  file: 'list.als',
   line: 4 + i,
-  predicate: i ? 'separated' : 'stored'
+  predicate: 'list'
 }));
 const base = {
-  generatorName: 'placement',
+  generatorName: 'list',
   data: '',
   format: 'alloy',
   parsed: {}
@@ -40,7 +42,7 @@ function Panel() {
   return datum && <NearMissPanel key={datum.id} datum={datum} />;
 }
 
-function setup() {
+function setup(eligible = rules) {
   const requests: Click[] = [];
   const record: Middleware = () => (next) => (action) => {
     if (buttonClicked.match(action)) requests.push(action.payload);
@@ -55,7 +57,14 @@ function setup() {
       store.dispatch(dataReceived({ enter: [d] }));
     });
   store.dispatch(sterlingConnected());
-  enter(original);
+  enter({
+    ...original,
+    core: ['some Node'],
+    nearMissOptions: {
+      rules: eligible,
+      fixed: [{ ...rules[0], text: 'one Head' }]
+    }
+  });
   render(
     <StrictMode>
       <Provider store={store}>
@@ -76,13 +85,27 @@ const witness = (previous: number[][], rule: number): NearMissReport => ({
   violations: [
     {
       formula: rules[rule],
-      cases: [{ bindings: [{ variable: 'd', atom: 'Disk1' }], evaluations: [] }]
+      cases: [
+        {
+          bindings: [{ variable: 'n', atom: 'Node$2' }],
+          evaluations: [{ expression: 'n.next', value: [] }]
+        }
+      ]
     }
   ]
 });
 
-it('starts once, shows the reported clause and navigates cached results', () => {
-  const { receive, requests, store } = setup();
+const check = (index: number) =>
+  screen.getByLabelText('Require ' + rules[index].text) as HTMLInputElement;
+const find = () => screen.getByText('Find counterfactual') as HTMLButtonElement;
+const status = () =>
+  Array.from(
+    document.querySelectorAll('.cf-row'),
+    (row) => row.children[1].textContent
+  );
+
+it('opens the first instance once, with the source, bindings and requirements in one table', () => {
+  const { receive, requests } = setup();
   expect(requests).toHaveLength(1);
   expect(requests[0].context).toMatchObject({
     originalId: '1',
@@ -90,303 +113,213 @@ it('starts once, shows the reported clause and navigates cached results', () => 
     previous: []
   });
   receive('2', witness([[1]], 1));
-  expect(screen.getByText('storage.frg:5')).toBeTruthy();
-  expect(screen.getByText('d = Disk1')).toBeTruthy();
-  expect(document.querySelector('pre')?.textContent).toBe('lone d.copies');
-  fireEvent.click(screen.getByText('Next'));
-  expect(requests[1].context.previous).toEqual([[1]]);
-  receive('3', witness([[0], [1]], 0));
-  fireEvent.click(screen.getByText('Previous'));
+  expect(screen.getAllByRole('heading')).toHaveLength(1);
   expect(screen.getByText('Counterfactual 1')).toBeTruthy();
-  fireEvent.click(screen.getByText('Next'));
-  expect(screen.getByText('Counterfactual 2')).toBeTruthy();
-  expect(requests).toHaveLength(2);
-  fireEvent.click(screen.getByText('Next'));
-  act(() => {
-    store.dispatch(
-      dataReceived({
-        update: [
-          {
-            ...base,
-            id: '3',
-            nearMiss: {
-              ...witness([[0], [1]], 0),
-              more: 'exhausted'
-            } as NearMissReport
-          }
-        ]
-      })
-    );
-  });
-  expect(screen.getByText('Counterfactual 2 of 2')).toBeTruthy();
   expect(
-    screen.getByText('Next').closest('button')?.hasAttribute('disabled')
-  ).toBe(true);
-  fireEvent.click(screen.getByText('Previous'));
-  expect(screen.getByText('Counterfactual 1 of 2')).toBeTruthy();
-});
-
-it('shows the relaxed clause and uses the reported expressions as headers', () => {
-  const { receive, requests } = setup();
-  receive('2', {
-    originalId: '1',
-    previous: [[1]],
-    more: 'exhausted',
-    violations: [
-      {
-        formula: rules[1],
-        cases: [0, 1].map((i) => ({
-          bindings: [{ variable: 'd', atom: `inventory/Disk$${i}` }],
-          evaluations: [
-            {
-              expression: 'd.copies',
-              multiplicity: 'lone',
-              value: [
-                [`inventory/Replica$${4 - 2 * i}`],
-                [`inventory/Replica$${5 - 2 * i}`]
-              ]
-            }
-          ]
-        }))
-      }
-    ]
-  });
-  expect(screen.getByRole('heading', { name: 'Relaxed clause' })).toBeTruthy();
-  const table = screen.getByRole('table', {
-    name: 'lone d.copies'
-  }) as HTMLTableElement;
+    screen.getAllByRole('columnheader').map((el) => el.textContent)
+  ).toEqual(['Clause', 'This instance', 'Require']);
+  expect(document.querySelectorAll('.cf-clause > code')[1].textContent).toBe(
+    rules[1].text
+  );
+  expect(screen.getByText('list.als:5')).toBeTruthy();
+  expect(status()).toEqual(['Holds', 'Relaxed']);
+  expect(check(0).checked).toBe(false);
+  expect(check(1).checked).toBe(false);
+  expect(find().disabled).toBe(true);
+  expect(screen.getByText('n = Node$2')).toBeTruthy();
+  expect(screen.getByText('n.next = none')).toBeTruthy();
+  expect(screen.queryByText('Highlight')).toBeNull();
+  expect(screen.queryByText('Rules')).toBeNull();
   expect(
-    [...table.rows].map((row) => [...row.cells].map((c) => c.textContent))
-  ).toEqual([
-    ['d', 'd.copies'],
-    ['inventory/Disk$0', 'inventory/Replica$4\ninventory/Replica$5'],
-    ['inventory/Disk$1', 'inventory/Replica$2\ninventory/Replica$3']
-  ]);
-  expect(screen.queryByText('Next')).toBeNull();
-  const disk = screen.getByText('inventory/Disk$1');
-  fireEvent.click(disk);
-  expect(table.rows[2].classList.contains('cf-selected')).toBe(true);
-  fireEvent.click(disk);
-  expect(table.querySelector('.cf-selected')).toBeNull();
+    screen.getByText('UNSAT core').closest('details')?.hasAttribute('open')
+  ).toBe(false);
+  expect(
+    screen
+      .getByText('Fixed requirements (1)')
+      .closest('details')
+      ?.hasAttribute('open')
+  ).toBe(false);
+  fireEvent.click(screen.getByText('Relaxed'));
+  expect(screen.queryByText('n = Node$2')).toBeNull();
+  fireEvent.click(screen.getByText('Relaxed'));
+  expect(screen.getByText('n.next = none')).toBeTruthy();
   expect(requests).toHaveLength(1);
 });
 
-it('preserves empty sets and negations across relaxed clauses', () => {
+it.each(
+  [
+    [[0], [1]],
+    [[1], [0]]
+  ].map((history) => ({ history }))
+)(
+  'navigates cached results with either history order $history',
+  ({ history }) => {
+    const { receive, requests, store } = setup();
+    receive('2', witness([[1]], 1));
+    fireEvent.click(screen.getByText('Next'));
+    expect(requests[1].context.previous).toEqual([[1]]);
+    receive('3', witness(history, 0));
+    expect(status()).toEqual(['Relaxed', 'Holds']);
+    fireEvent.click(screen.getByText('Previous'));
+    expect(screen.getByText('Counterfactual 1')).toBeTruthy();
+    expect(status()).toEqual(['Holds', 'Relaxed']);
+    fireEvent.click(screen.getByText('Next'));
+    expect(requests).toHaveLength(2);
+    fireEvent.click(screen.getByText('Next'));
+    act(() => {
+      store.dispatch(
+        dataReceived({
+          update: [
+            {
+              ...base,
+              id: '3',
+              nearMiss: {
+                ...witness(history, 0),
+                more: 'exhausted'
+              } as NearMissReport
+            }
+          ]
+        })
+      );
+    });
+    expect(screen.getByText('Counterfactual 2 of 2')).toBeTruthy();
+    expect(screen.getByText('Next').hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByText('Previous'));
+    expect(screen.getByText('Counterfactual 1 of 2')).toBeTruthy();
+  }
+);
+
+it('only changes the instance when a search succeeds and reuses matching results', () => {
+  const { receive, requests } = setup();
+  receive('2', witness([[1]], 1));
+  fireEvent.click(check(1));
+  expect(requests).toHaveLength(1);
+  expect(check(1).checked).toBe(true);
+  expect(status()).toEqual(['Holds', 'Relaxed']);
+  expect(screen.getByText('Next').hasAttribute('disabled')).toBe(true);
+  fireEvent.click(find());
+  expect(requests[1].context).toMatchObject({ keep: [1], previous: [] });
+  expect(check(1).disabled).toBe(true);
+  receive('3', {
+    ...witness([[0]], 0),
+    keep: [1],
+    more: 'exhausted'
+  } as NearMissReport);
+  expect(status()).toEqual(['Relaxed', 'Holds']);
+  expect(check(1).checked).toBe(true);
+  expect(screen.queryByText('Previous')).toBeNull();
+  expect(screen.queryByText('Next')).toBeNull();
+  fireEvent.click(check(1));
+  fireEvent.click(find());
+  expect(requests).toHaveLength(2);
+  expect(status()).toEqual(['Holds', 'Relaxed']);
+});
+
+it.each([{}, { keep: [0, 1] }])(
+  'retains the witness and submitted requirements on failure %j',
+  (reply) => {
+    const { receive, requests, store } = setup();
+    receive('2', witness([[1]], 1));
+    fireEvent.click(check(0));
+    fireEvent.click(check(1));
+    fireEvent.click(find());
+    receive('3', { originalId: '1', reason: 'fixed-unsat', ...reply });
+    expect(store.getState().data.active).toBe('2');
+    expect(store.getState().data.datumIds).toEqual(['1', '2']);
+    expect(status()).toEqual(['Holds', 'Relaxed']);
+    expect(screen.getByText(/previous instance is still shown/)).toBeTruthy();
+    expect(check(0).checked && check(1).checked).toBe(true);
+    expect(find().disabled).toBe(true);
+    fireEvent.click(check(0));
+    expect(screen.queryByText(/previous instance is still shown/)).toBeNull();
+    fireEvent.click(find());
+    expect(requests[2].context).toMatchObject({ keep: [1], previous: [] });
+    receive('4', { ...witness([[0]], 0), keep: [1] });
+    expect(check(1).checked).toBe(true);
+    expect(check(0).checked).toBe(false);
+  }
+);
+
+it('resets to the displayed result after a failed refinement', () => {
+  const { receive, store } = setup();
+  receive('2', witness([[1]], 1));
+  fireEvent.click(check(1));
+  fireEvent.click(find());
+  receive('3', { originalId: '1', reason: 'fixed-unsat' });
+  fireEvent.click(screen.getByText('Reset'));
+  expect(check(1).checked).toBe(false);
+  expect(screen.getByText('Next').hasAttribute('disabled')).toBe(false);
+  expect(store.getState().data.failedSearches).toEqual({});
+});
+
+it('never asserts that a clause holds when there is no instance', () => {
+  const { receive } = setup();
+  receive('2', { originalId: '1', reason: 'fixed-unsat', keep: [] });
+  expect(screen.getByText(/fixed requirements are inconsistent/)).toBeTruthy();
+  expect(screen.queryByText('Holds')).toBeNull();
+  expect(screen.queryByText('This instance')).toBeNull();
+});
+
+it('filters by source without changing solver indices or clearing hidden choices', () => {
+  const { receive, requests } = setup([
+    ...rules,
+    ...[0, 1, 2, 3].map((i) => ({
+      ...rules[0],
+      text: 'some Node' + i,
+      line: 20 + i
+    }))
+  ]);
+  receive('2', witness([[1]], 1));
+  const filter = screen.getByRole('searchbox');
+  fireEvent.click(check(0));
+  fireEvent.click(screen.getByText('Relaxed only'));
+  expect(status()).toEqual(['Relaxed']);
+  fireEvent.click(screen.getByText('All clauses'));
+  fireEvent.change(filter, { target: { value: 'list.als:23' } });
+  const last = screen.getByRole('checkbox');
+  fireEvent.click(last);
+  fireEvent.change(filter, { target: { value: '' } });
+  expect(check(0).checked).toBe(true);
+  fireEvent.click(find());
+  expect(requests[1].context.keep).toEqual([0, 5]);
+});
+
+it('keeps multiple bindings and non-uniform evaluations verbatim without repeating bound variables', () => {
   const { receive } = setup();
   receive('2', {
     originalId: '1',
     violations: [
       {
         formula: rules[0],
-        cases: [
-          {
-            bindings: [{ variable: 'r', atom: 'Replica0' }],
-            evaluations: [
-              { expression: 'copies.r', value: [], multiplicity: 'some' }
-            ]
-          }
-        ]
+        cases: [0, 1, 2, 3].map((i) => ({
+          bindings: [{ variable: 'n', atom: 'Node' + i }],
+          evaluations: [
+            { expression: 'n', value: [['Node' + i]] },
+            { expression: 'n.^next', value: [['Node0'], ['Node1']] }
+          ]
+        }))
       },
       {
-        formula: { ...rules[1], text: 'not lone d.copies' },
-        cases: [
-          {
-            bindings: [{ variable: 'd', atom: 'Disk0' }],
-            evaluations: [
-              {
-                expression: 'd.copies',
-                value: [['Replica1']],
-                multiplicity: 'lone'
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  });
-  expect(screen.getByRole('heading', { name: 'Relaxed clauses' })).toBeTruthy();
-  expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(
-    ['r', 'copies.r', 'd', 'd.copies']
-  );
-  expect(
-    Array.from(document.querySelectorAll('.cf-rule pre'), (c) => c.textContent)
-  ).toEqual(['some copies.r', 'not lone d.copies']);
-  expect(screen.getByRole('cell', { name: 'none' })).toBeTruthy();
-});
-
-it('keeps all assignments and expressions when cases do not share columns', () => {
-  const { receive } = setup();
-  receive('2', {
-    originalId: '1',
-    violations: [
-      {
-        formula: { ...rules[1], text: 'd != e and #d.copies < 2' },
+        formula: rules[1],
         cases: [
           {
             bindings: [
-              { variable: 'd', atom: 'Disk0' },
-              { variable: 'e', atom: 'Disk0' }
+              { variable: 'p', atom: 'Head0' },
+              { variable: 'q', atom: 'Node2' }
             ],
-            evaluations: [
-              { expression: 'd != e', value: false },
-              { expression: '#d.copies', value: 2 }
-            ]
+            evaluations: [{ expression: 'p.next = q', value: false }]
           }
         ]
       }
     ]
   });
-  expect(screen.queryByRole('table')).toBeNull();
-  const text = document.querySelector('.cf-binding')?.textContent;
-  expect(text).toContain('d = Disk0, e = Disk0');
-  expect(text).toContain('d != e = false');
-  expect(text).toContain('#d.copies = 2');
-});
-
-it.each([{ keep: undefined }, { keep: [1, 0] }])(
-  'keeps failed selections with provider keep = %p',
-  ({ keep }) => {
-    const { receive, requests } = setup();
-    receive('2', witness([[1]], 1));
-    fireEvent.click(screen.getByText('Rules'));
-    fireEvent.click(screen.getByText('Keep all'));
-    fireEvent.click(screen.getByText('Find counterfactual'));
-    receive('3', { originalId: '1', reason: 'fixed-unsat', keep });
-    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
-    expect(boxes.map((b) => b.checked)).toEqual([true, true]);
-    fireEvent.click(boxes[0]);
-    fireEvent.click(screen.getByText('Find counterfactual'));
-    expect(requests[2].context).toMatchObject({
-      keep: [1],
-      previous: [],
-      originalId: '1'
-    });
-  }
-);
-
-it('focuses a clause or binding without a solver request and restores focus with history', () => {
-  const { receive, requests, store } = setup();
-  const cases = Array.from({ length: 4 }, (_, i) => ({
-    bindings: [{ variable: 'd', atom: 'Disk' + i }],
-    evaluations: [
-      {
-        expression: 'd.copies',
-        value: Array.from({ length: 9 }, (_, j) => ['R' + j])
-      }
-    ]
-  }));
-  receive('2', {
-    originalId: '1',
-    previous: [[0, 1]],
-    more: 'available',
-    violations: [
-      { formula: rules[0], cases },
-      { formula: rules[1], cases: cases.slice(0, 1) }
-    ]
-  });
-  const focus = () => store.getState().data.evidenceFocus;
-  fireEvent.click(screen.getByRole('button', { name: /Highlight clause 2/ }));
-  expect(focus()['2']).toEqual({ clause: 1 });
+  expect(status()).toEqual(['Relaxed', 'Relaxed']);
+  expect(screen.getAllByText('n = Node0')).toHaveLength(1);
+  expect(screen.getByText('n.^next = Node0 + Node1')).toBeTruthy();
+  expect(screen.queryByText('n = Node3')).toBeNull();
   fireEvent.click(screen.getByText('Show all 4 bindings'));
-  fireEvent.click(screen.getByRole('button', { name: /Highlight binding 3/ }));
-  expect(focus()['2']).toEqual({ clause: 0, binding: 2 });
-  fireEvent.click(screen.getAllByText('Show all 9 tuples')[0]);
-  expect(screen.getByText(/R8$/)).toBeTruthy();
-  expect(requests).toHaveLength(1);
-  fireEvent.click(screen.getByText('Next'));
-  receive('3', witness([[0, 1], [0]], 0));
-  expect(screen.queryByText('Show all evidence')).toBeNull();
-  fireEvent.click(screen.getByText('Previous'));
-  expect(
-    screen
-      .getByRole('button', { name: /Highlight binding 3/ })
-      .getAttribute('aria-pressed')
-  ).toBe('true');
-  fireEvent.click(screen.getByText('Show all evidence'));
-  expect(focus()['2']).toBeUndefined();
-  expect(requests).toHaveLength(2);
-});
-
-it('updates each projection independently and keeps the previous positions and field styles', async () => {
-  const { receive, store, requests } = setup();
-  const cases = ['D0', 'D1'].map((atom) => ({
-    bindings: [{ variable: 'd', atom }],
-    evaluations: [
-      {
-        expression: 'd.copies',
-        value: [['R']],
-        relation: 'copies',
-        tuples: [[atom, 'R']]
-      }
-    ]
-  }));
-  const report = {
-    originalId: '1',
-    violations: [{ formula: rules[1], cases }]
-  };
-  receive('2', report);
-  const datum = { ...base, id: '2', nearMiss: report };
-  function projection(id: string, zoom: number) {
-    const graph = document.createElement('webcola-cnd-graph');
-    const graphRef = { current: graph };
-    const state = {
-      positions: [{ id, x: 50, y: 60 }],
-      transform: { k: zoom, x: 5, y: 20 }
-    };
-    const layout = {
-      edges: [
-        {
-          source: { id },
-          target: { id: 'R' },
-          relationName: 'copies',
-          highlight: 'blue'
-        }
-      ]
-    };
-    const draws: string[] = [];
-    const nodes: string[][] = [];
-    graph.getLayoutState = () => state;
-    graph.renderLayout = async (layout, options) => {
-      if (draws.length) expect(options?.priorPositions).toEqual(state);
-      draws.push(layout.edges[0].highlight);
-    };
-    graph.highlightNodes = (atoms) => {
-      nodes.push(atoms);
-      return true;
-    };
-    const fail = (msg: string) => {
-      throw Error(msg);
-    };
-    function Projection() {
-      const draw = useEvidenceRenderer(datum, graphRef, fail);
-      useEffect(() => {
-        void draw(layout);
-      }, [draw]);
-      return null;
-    }
-    return { Projection, draws, nodes, layout };
-  }
-  const a = projection('D0', 1),
-    b = projection('D1', 2);
-  render(
-    <Provider store={store}>
-      <a.Projection />
-      <b.Projection />
-    </Provider>
-  );
-  await act(async () => {
-    fireEvent.click(
-      screen.getByRole('button', { name: /Highlight binding 1/ })
-    );
-  });
-  expect(a.draws).toEqual(['#e09b24']);
-  expect(b.draws).toEqual(['#e09b24', 'blue']);
-  expect(a.nodes.at(-1)).toEqual(['D0', 'R']);
-  await act(async () => {
-    fireEvent.click(screen.getByText('Show all evidence'));
-  });
-  expect(b.draws).toEqual(['#e09b24', 'blue', '#e09b24']);
-  expect(b.nodes.at(-1)).toEqual(['D0', 'R', 'D1']);
-  expect(b.layout.edges[0].highlight).toBe('blue');
-  expect(requests).toHaveLength(1);
+  expect(screen.getByText('n = Node3')).toBeTruthy();
+  expect(screen.getByText('p = Head0')).toBeTruthy();
+  expect(screen.getByText('q = Node2')).toBeTruthy();
+  expect(screen.getByText('p.next = q = false')).toBeTruthy();
 });

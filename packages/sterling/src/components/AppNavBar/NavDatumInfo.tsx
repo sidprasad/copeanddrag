@@ -15,8 +15,13 @@ const NavDatumInfo = () => {
 
   return (
     <div className='flex min-w-0 max-w-[40vw] items-center gap-2 text-xs'>
-      <span className='truncate text-ink-faint' title={datum.id}>
-        {diagnostic ? 'Original UNSAT' : `ID: ${datum.id}`}
+      <span
+        className={
+          diagnostic ? 'shrink-0 text-ink-muted' : 'truncate text-ink-faint'
+        }
+        title={datum.id}
+      >
+        {diagnostic ? 'UNSAT' : `ID: ${datum.id}`}
       </span>
       {command && (
         <span className='truncate text-ink-muted' title={command}>

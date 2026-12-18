@@ -100,11 +100,15 @@ source clause verbatim in `formula.text` when available. The viewer displays
 it without reconstructing a declaration. A provider can signal exhaustion
 by updating the current witness with `nearMiss.more: "exhausted"`.
 
-Report each binding in `violations[].cases`. For direct field reads, supply
-`relation` and the concrete `tuples` in declaration order alongside the
-evaluated `value`. The viewer matches binary edges by field, source and
-target. Derived values contribute atoms only. Focusing a clause or binding
-is local to that result and sends no solver request.
+The viewer keeps the source order of `nearMissOptions.rules`. Both `keep`
+and the sets in `previous` use zero-based indices into that array. Include
+the current relaxed set in `previous` and report `violations` in the same
+order as its indices. The viewer accepts either appended or prepended
+sets. Supply the bindings and evaluated expressions in `violations[].cases`.
+
+**This instance** describes the displayed witness. **Require** edits
+`keep` for a new search. On a failed refinement, the viewer retains the
+witness and the submitted selection. The diagram keeps its normal styling.
 
 ## Release flow
 

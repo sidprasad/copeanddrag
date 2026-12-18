@@ -1,5 +1,4 @@
 import type { NearMissFormula, NearMissViolation } from '@/sterling-connection';
-import type { EvidenceFocus } from '../../state/data/data';
 
 export function sourceLocation({ file, line }: NearMissFormula) {
   const filename = file && file.split(/[\\/]/).pop();
@@ -9,66 +8,69 @@ export function sourceLocation({ file, line }: NearMissFormula) {
 export type BindingCase = NearMissViolation['cases'][number];
 type Evaluation = BindingCase['evaluations'][number];
 
-export function hasDiagramEvidence({ bindings, evaluations }: BindingCase) {
-  return (
-    bindings.length > 0 ||
-    evaluations.some(
-      ({ value, tuples }) =>
-        (Array.isArray(value) && value.length > 0) || !!tuples?.length
-    )
-  );
-}
-
-export function formatValue(
-  value: Evaluation['value'],
-  expanded = false,
-  separator = ' + '
-) {
+export function formatValue(value: Evaluation['value'], expanded = false) {
   if (!Array.isArray(value)) return { text: String(value), omitted: 0 };
   const rows = expanded ? value : value.slice(0, 8);
   return {
     text: rows.length
-      ? rows.map((row) => row.join(' -> ')).join(separator)
+      ? rows.map((row) => row.join(' -> ')).join(' + ')
       : 'none',
     omitted: value.length - rows.length
   };
 }
 
-// Array keys preserve direction, field identity and punctuation in atom labels.
-function edgeKey(relation: string, source: string, target: string) {
-  return JSON.stringify([relation, source, target]);
+export function sameRules(a: number[], b: number[]) {
+  return a.length === b.length && a.every((i) => b.includes(i));
 }
 
-// Use every reported tuple, even when its printed value is collapsed. A
-// derived pair is evidence about atoms, not a claim that a field links them.
-export function diagramEvidence(
-  violations: NearMissViolation[],
-  focus?: EvidenceFocus
-) {
-  const atoms = new Set<string>();
-  const edges = new Set<string>();
-  violations.forEach(({ cases }, clause) => {
-    if (focus && focus.clause !== clause) return;
-    cases.forEach(({ bindings, evaluations }, binding) => {
-      if (focus?.binding !== undefined && focus.binding !== binding) return;
-      for (const b of bindings) atoms.add(String(b.atom));
-      for (const { value, relation, tuples } of evaluations) {
-        if (Array.isArray(value)) {
-          for (const row of value)
-            for (const atom of row) atoms.add(String(atom));
-        }
-        for (const row of tuples ?? []) {
-          for (const atom of row) atoms.add(String(atom));
-          if (relation && row.length === 2) {
-            edges.add(edgeKey(relation, String(row[0]), String(row[1])));
-          }
-        }
-      }
-    });
-  });
-  return {
-    atoms: [...atoms],
-    matches: (relation: string, source: string, target: string) =>
-      edges.has(edgeKey(relation, source, target))
-  };
+export interface ClauseRow {
+  rule: NearMissFormula;
+  index?: number;
+  violation?: NearMissViolation;
+}
+
+// Alloy appends to the history and Forge prepends. Use the new set of indices
+// to distinguish occurrences of the same clause, even on the same line.
+export function clauseRows(
+  rules: NearMissFormula[],
+  violations: NearMissViolation[] = [],
+  history: number[][] = [],
+  prior: number[][] = []
+): ClauseRow[] {
+  const rows: ClauseRow[] = rules.map((rule, index) => ({ rule, index }));
+  const additions = history.filter(
+    (set) => !prior.some((old) => sameRules(set, old))
+  );
+  const dropped = additions.length === 1 ? additions[0] : undefined;
+  const candidates = dropped
+    ? dropped.map((i) => rows[i]).filter(Boolean)
+    : rows.slice();
+
+  for (const violation of violations) {
+    const { formula } = violation;
+    const exact = candidates.findIndex(
+      ({ rule }) =>
+        rule.text === formula.text &&
+        rule.file === formula.file &&
+        rule.line === formula.line &&
+        rule.predicate === formula.predicate &&
+        rule.signature === formula.signature
+    );
+    // A provider may return an expanded formula. Pair by the reported
+    // correction order in that case. Orphaned reports remain readable.
+    const match =
+      exact >= 0
+        ? exact
+        : dropped
+        ? 0
+        : candidates.findIndex(({ rule }) => rule.text === formula.text);
+    const row = match >= 0 ? candidates.splice(match, 1)[0] : undefined;
+    if (row) {
+      row.rule = formula;
+      row.violation = violation;
+    } else {
+      rows.push({ rule: formula, violation });
+    }
+  }
+  return rows;
 }

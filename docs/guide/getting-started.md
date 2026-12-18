@@ -38,37 +38,29 @@ Each fixture is exposed as a Sterling "generator" — pick one in the Explorer t
 - Read the [CnD language overview](/cnd/).
 - Skim the [YAML specification](/cnd/yaml-spec) for the full constraint and directive reference.
 
-## Explain a Forge UNSAT result
+## Inspect a counterfactual
 
-Run a static relational command in **Explorer**. When Forge reports UNSAT
-and supplies rules it can relax, the first counterfactual opens automatically.
-The original command remains UNSAT. The diagram shows an instance that becomes
-possible when the indicated clauses are relaxed within the same bounds.
+When a provider returns an UNSAT result with clauses it can relax, the
+viewer opens the first counterfactual automatically. The command remains
+UNSAT in the original scope.
 
-To try the storage example, start `yarn dev:forge` in this checkout. In another
-terminal, run `racket demos/near-miss/storage.frg -O run_sterling serve -O sterling_port 17100`.
-Open the [local viewer](http://localhost:8081/?17100) and run **placement**.
+Try the linked list in `demos/near-miss/list.als` with an Alloy provider
+that supports counterfactuals. For Forge, start `yarn dev:forge` and run
+`racket demos/near-miss/list.frg -O run_sterling serve -O sterling_port 17100`
+in another terminal. Open the [local viewer](http://localhost:8081/?17100)
+and run **listExample** in Explorer.
 
-- The first diagram puts two replicas on one disk. Compare the highlighted
-  edges with the `lone d.copies` clause in `separated`.
-- **Next** finds a different minimal set of relaxed clauses. In the second
-  diagram, the disks stay separate and replicas are missing from storage.
-  **Previous** returns to the first diagram. The last diagram stays visible
-  when there are no more rule sets.
-- Open **Rules** and check each clause that must hold. Unchecked clauses
-  may still hold. With both rules checked, no counterfactual exists.
-  Uncheck one and try again. The optional UNSAT core is also under **Rules**.
+- **This instance** shows which clauses hold and which were relaxed.
+  In a chain, the last node has no successor. In a ring, every node
+  belongs to its own transitive closure. Expand **Relaxed** to inspect
+  the bindings and expression values the provider returned.
+- **Previous** and **Next** move between sets of relaxed clauses.
+- **Require** applies to the next search. To rule out the chain, check
+  `all n: Node | some n.next` and choose **Find counterfactual**.
+  Unchecked clauses can still hold.
+- Also require `all n: Node | n not in n.^next` and search again.
+  The viewer keeps the ring and both selections when the search fails.
+  **Reset** restores the requirements that produced the displayed instance.
 
-Each relaxed clause appears as reported by the provider, with its source
-location when available. Forge sends expanded formulas. For
-`all d: Disk | lone d.copies`, the table shows the bindings of `d` and
-the corresponding values of `d.copies`.
-
-The graph initially highlights all reported evidence. Choose **Highlight**
-beside a clause or select an underlined atom to isolate its part of the
-diagram. Select it again or choose **Show all evidence** to restore the
-overview. Each counterfactual remembers its selection.
-
-Expand long lists to see the remaining bindings or tuples. Collapsing the
-text leaves the highlights unchanged. Only direct binary field reads can
-identify specific edges.
+Fixed requirements and the original UNSAT core appear below the table
+when the provider supplies them.

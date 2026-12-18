@@ -1,4 +1,3 @@
-import { useEvidenceRenderer } from './useEvidenceRenderer';
 import { DatumParsed } from '@/sterling-connection';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react';
 import { parseCndFile, SequencePolicyName } from '../../utils/cndPreParser';
@@ -105,7 +104,6 @@ const SingleTemporalPane = (props: SingleTemporalPaneProps) => {
   const graphContainerRef = useRef<HTMLDivElement>(null);
   const graphElementRef = useRef<HTMLElementTagNameMap['webcola-cnd-graph'] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const draw = useEvidenceRenderer(datum, graphElementRef, setError);
   const [isLoading, setIsLoading] = useState(true);
   const isInitializedRef = useRef(false);
   const layoutRef = useRef<any>(null);
@@ -239,7 +237,7 @@ const SingleTemporalPane = (props: SingleTemporalPaneProps) => {
           anchorSettledRef.current = false;
         }
 
-        await draw(
+        await graphElementRef.current.renderLayout(
           layoutResult.layout,
           Object.keys(renderOptions).length > 0 ? renderOptions : undefined
         );
@@ -304,7 +302,6 @@ const SingleTemporalPane = (props: SingleTemporalPaneProps) => {
     // place via setTheme (effect below) — a full clear()+renderLayout here
     // races spytial-core's WebCola ticks against nulled selections.
   }, [
-    draw,
     datum.data,
     datum.id,
     cndSpec,

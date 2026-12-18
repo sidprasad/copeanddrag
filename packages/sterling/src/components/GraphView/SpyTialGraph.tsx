@@ -1,4 +1,3 @@
-import { useEvidenceRenderer } from './useEvidenceRenderer';
 import { DatumParsed } from '@/sterling-connection';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { parseCndFile, type CndProjection, type SequencePolicyName } from '../../utils/cndPreParser';
@@ -119,7 +118,6 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
   const graphContainerRef = useRef<HTMLDivElement>(null);
   const graphElementRef = useRef<HTMLElementTagNameMap['webcola-cnd-graph'] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const draw = useEvidenceRenderer(datum, graphElementRef, setError);
   const [isLoading, setIsLoading] = useState(true);
   const [isCndCoreReady, setIsCndCoreReady] = useState(hasSpytialCore());
   const isInitializedRef = useRef(false);
@@ -413,7 +411,7 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
           renderOptions.priorPositions = priorState;
         }
 
-        await draw(
+        await graphElementRef.current.renderLayout(
           layoutResult.layout,
           Object.keys(renderOptions).length > 0 ? renderOptions : undefined
         );
@@ -442,7 +440,7 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
       setError(`Error rendering graph: ${err.message}`);
       setIsLoading(false);
     }
-  }, [draw, datum.data, datum.id, cndSpec, timeIndex]);
+  }, [datum.data, datum.id, cndSpec, timeIndex]);
 
   // Create and mount the webcola-cnd-graph element once.
   // useLayoutEffect (not useEffect) so the cleanup runs synchronously during the

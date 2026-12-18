@@ -26,6 +26,7 @@ const dataSlice = createSlice({
           return;
         const { originalId, keep } = payload.context;
         state.searches[originalId] = { from: payload.id, keep };
+        delete state.failedSearches[payload.id];
         delete state.datumById[payload.id].diagnosticError;
       })
       .addCase(sterlingDisconnected, (state) => {
@@ -33,5 +34,6 @@ const dataSlice = createSlice({
       })
 });
 
-export const { activeDatumSet, dumpClicked, evidenceFocused } = dataSlice.actions;
+export const { activeDatumSet, dumpClicked, failedSearchCleared } =
+  dataSlice.actions;
 export default dataSlice.reducer;

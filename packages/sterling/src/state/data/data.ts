@@ -1,7 +1,5 @@
 import { DatumParsed } from '@/sterling-connection';
 
-export type EvidenceFocus = { clause: number; binding?: number };
-
 export interface DataState {
   // the id of the active datum
   active: string | null;
@@ -13,8 +11,8 @@ export interface DataState {
   searches: Record<string, { from: string; keep: number[] }>;
   // Store actual navigation links. Forge prepends and Alloy appends to previous.
   previousWitness: Record<string, string>;
-  // Focus belongs to this result, independent of solver rule selections.
-  evidenceFocus: Record<string, EvidenceFocus>;
+  // Keep the failed search alongside the last successful result.
+  failedSearches: Record<string, number[]>;
 }
 
 /**
@@ -27,6 +25,6 @@ export const newDataState = (): DataState => {
     datumIds: [],
     searches: {},
     previousWitness: {},
-    evidenceFocus: {}
+    failedSearches: {}
   };
 };
