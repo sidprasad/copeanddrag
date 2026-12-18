@@ -1,27 +1,20 @@
-import { HTMLAttributes } from 'react';
+import { ButtonHTMLAttributes, HTMLAttributes } from 'react';
 
-const Row = (props: HTMLAttributes<HTMLDivElement>) => {
-  const { className, onClick, ...rest } = props;
-  return (
-    <div
-      className={`contents ${onClick ? 'group' : ''} ${className || ''}`}
-      onClick={onClick}
-      {...rest}
-    />
-  );
-};
+const Row = (props: ButtonHTMLAttributes<HTMLButtonElement>) => (
+  <button
+    type='button'
+    className='group grid w-full grid-cols-[minmax(0,1fr)_auto_auto] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2'
+    {...props}
+  />
+);
 
-const RowItem = (props: HTMLAttributes<HTMLDivElement>) => {
-  const { className, ...rest } = props;
-  return (
-    <div
-      className={`
-        flex items-center prose prose-sm truncate px-1 py-0.5 first:pl-2 last:pr-2 group-hover:bg-accent group-active:bg-accent group-hover:text-on-accent select-none cursor-default group-hover:cursor-pointer ${
-          className || ''
-        }`}
-      {...rest}
-    />
-  );
-};
+const RowItem = ({ className, ...rest }: HTMLAttributes<HTMLSpanElement>) => (
+  <span
+    className={`truncate px-1 py-1 first:pl-2 last:pr-2 text-sm group-hover:bg-accent group-hover:text-on-accent ${
+      className ?? ''
+    }`}
+    {...rest}
+  />
+);
 
 export { Row, RowItem };

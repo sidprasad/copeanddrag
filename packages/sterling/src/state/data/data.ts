@@ -7,6 +7,12 @@ export interface DataState {
   datumById: Record<string, DatumParsed<any>>;
   // an ordered array of datum ids
   datumIds: string[];
+  // The original UNSAT result owns the search, even while viewing a witness.
+  searches: Record<string, { from: string; keep: number[] }>;
+  // Store actual navigation links. Forge prepends and Alloy appends to previous.
+  previousWitness: Record<string, string>;
+  // Keep the failed search alongside the last successful result.
+  failedSearches: Record<string, number[]>;
 }
 
 /**
@@ -16,6 +22,9 @@ export const newDataState = (): DataState => {
   return {
     active: null,
     datumById: {},
-    datumIds: []
+    datumIds: [],
+    searches: {},
+    previousWitness: {},
+    failedSearches: {}
   };
 };

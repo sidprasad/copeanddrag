@@ -17,6 +17,9 @@ const EvaluatorExpression = (props: EvaluatorExpressionProps) => {
         <span className='absolute inset-y-0 -left-5'>
           <Icon as={GoChevronRight} />
         </span>
+        {expression.state !== undefined && (
+          <span className="mr-2 text-ink-muted">State {expression.state}</span>
+        )}
         <div className='font-semibold select-text'>{expression.expression}</div>
       </div>
       <div className='ml-6 text-ink-muted select-text'>{expression.result}</div>

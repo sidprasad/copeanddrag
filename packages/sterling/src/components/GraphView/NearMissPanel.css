@@ -1,0 +1,319 @@
+.cf-stage {
+  --cnd-canvas-bg: var(--ccd-surface);
+  --cnd-canvas-border: none;
+  --cnd-canvas-radius: 0;
+  display: flex;
+  overflow: hidden;
+}
+.cf-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  width: min(100%, 760px);
+  margin-inline: auto;
+  overflow: auto;
+  padding: 0 16px 12px;
+  color: var(--ccd-ink);
+  background: var(--ccd-surface);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  scroll-padding-block: 64px;
+}
+.cf-stage .cf-panel {
+  flex: 0 0 clamp(430px, 38vw, 560px);
+  border-right: 1px solid var(--ccd-rule-strong);
+}
+.cf-loading {
+  padding: 24px;
+  text-align: center;
+}
+.cf-bar,
+.cf-navigation,
+.cf-actions,
+.cf-filter,
+.cf-source,
+.cf-binding {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cf-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  background: var(--ccd-surface);
+  border-bottom: 1px solid var(--ccd-rule);
+}
+.cf-panel h2 {
+  margin: 0 auto 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: inherit;
+}
+.cf-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  min-height: 30px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ccd-ink);
+  background: var(--ccd-surface);
+  border-radius: 4px;
+  border: 1px solid var(--ccd-rule-strong);
+  cursor: pointer;
+}
+.cf-panel button:hover:enabled {
+  background: color-mix(in srgb, var(--ccd-ink) 4%, var(--ccd-surface));
+}
+.cf-panel button:disabled {
+  color: var(--ccd-ink-muted);
+  opacity: 0.7;
+  cursor: default;
+}
+.cf-panel .cf-primary:enabled {
+  background: var(--ccd-accent);
+  border-color: var(--ccd-accent);
+  color: var(--ccd-on-accent);
+}
+.cf-panel .cf-primary:hover:enabled {
+  background: var(--ccd-accent);
+  filter: brightness(0.93);
+}
+.cf-panel :focus-visible:not(h2) {
+  outline: 2px solid var(--ccd-accent);
+  outline-offset: 2px;
+}
+.cf-panel p {
+  margin: 8px 0;
+}
+.cf-panel p[role='alert'] {
+  color: var(--ccd-danger);
+}
+.cf-filter {
+  margin: 8px 0;
+}
+.cf-panel input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--ccd-rule-strong);
+  border-radius: 4px;
+  background: var(--ccd-surface);
+  color: inherit;
+}
+.cf-clauses {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  color: inherit;
+  text-align: left;
+}
+.cf-clauses th,
+.cf-clauses td {
+  text-align: left;
+  vertical-align: top;
+  padding: 9px 0;
+  font-weight: 400;
+}
+.cf-clauses th[scope='row'] {
+  padding-right: 10px;
+}
+.cf-clauses thead th {
+  padding: 7px 0;
+  font-weight: 600;
+}
+.cf-row {
+  border-top: 1px solid var(--ccd-rule);
+}
+.cf-result {
+  width: 96px;
+}
+.cf-clauses .cf-require {
+  width: 58px;
+  text-align: center;
+}
+.cf-require label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 32px;
+  margin: -6px 0;
+  cursor: pointer;
+}
+.cf-require input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--ccd-accent);
+  cursor: inherit;
+}
+.cf-muted,
+.cf-values-label,
+.cf-source {
+  color: var(--ccd-ink-muted);
+}
+.cf-location {
+  color: color-mix(in srgb, var(--ccd-info) 32%, var(--ccd-ink-faint));
+}
+.cf-panel code {
+  font-family: 'Fira Code VF', 'Fira Code', ui-monospace, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: inherit;
+  background: none;
+  padding: 0;
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  user-select: text;
+}
+.cf-clause,
+.cf-source {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  user-select: text;
+}
+.cf-source,
+.cf-source code {
+  font-size: 12px;
+}
+.cf-clauses .cf-disclosure {
+  justify-content: flex-start;
+  margin: -4px 0 -4px -4px;
+  padding: 4px;
+  min-height: 27px;
+  border: 0;
+  font-weight: 650;
+}
+.cf-disclosure::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.cf-disclosure[aria-expanded='true']::after {
+  transform: translateY(-2px) rotate(45deg);
+}
+.cf-clauses .cf-bindings {
+  padding: 0 0 10px;
+}
+.cf-values {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 16px;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--ccd-ink) 4%, var(--ccd-surface));
+}
+.cf-values-label {
+  font-size: 12px;
+}
+.cf-binding {
+  grid-column: 2;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  padding: 5px 0;
+}
+.cf-binding + .cf-binding {
+  border-top: 1px solid var(--ccd-rule);
+}
+.cf-bindings button {
+  font-size: 12px;
+  padding: 2px 6px;
+  min-height: 26px;
+  margin-top: 4px;
+}
+.cf-submit {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--ccd-rule);
+  padding: 9px 0;
+  background: var(--ccd-surface);
+}
+.cf-submit p {
+  margin-top: 0;
+}
+.cf-actions {
+  justify-content: flex-end;
+}
+.cf-panel details {
+  border-top: 1px solid var(--ccd-rule);
+}
+.cf-panel summary {
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--ccd-ink-muted);
+}
+.cf-panel details > code,
+.cf-panel details .cf-clause {
+  margin-bottom: 10px;
+}
+.cf-panel details > code {
+  display: block;
+}
+@media (max-width: 800px) {
+  .cf-stage {
+    flex-direction: column;
+  }
+  .cf-stage .cf-panel {
+    flex: 0 1 auto;
+    width: 100%;
+    max-height: 52%;
+    border-right: 0;
+    border-bottom: 1px solid var(--ccd-rule-strong);
+  }
+  .cf-panel {
+    padding: 0 12px 6px;
+  }
+  .cf-bar,
+  .cf-submit {
+    padding: 6px 0;
+  }
+  .cf-clauses th,
+  .cf-clauses td {
+    padding-block: 6px;
+  }
+  .cf-clauses .cf-bindings {
+    padding-bottom: 6px;
+  }
+}
+@media (max-width: 480px) {
+  .cf-values {
+    display: block;
+    padding-top: 4px;
+  }
+  .cf-result {
+    width: 78px;
+  }
+  .cf-clauses .cf-require {
+    width: 52px;
+  }
+  .cf-clauses thead th {
+    vertical-align: bottom;
+  }
+  .cf-panel .cf-disclosure {
+    font-size: 12px;
+  }
+  .cf-panel code {
+    font-size: 12px;
+  }
+}
+@media (max-height: 580px) {
+  .cf-bar,
+  .cf-submit {
+    position: static;
+  }
+}

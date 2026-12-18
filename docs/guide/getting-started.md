@@ -37,3 +37,30 @@ Each fixture is exposed as a Sterling "generator" — pick one in the Explorer t
 
 - Read the [CnD language overview](/cnd/).
 - Skim the [YAML specification](/cnd/yaml-spec) for the full constraint and directive reference.
+
+## Inspect a counterfactual
+
+When a provider returns an UNSAT result with clauses it can relax, the
+viewer opens the first counterfactual automatically. The command remains
+UNSAT in the original scope.
+
+Try the linked list in `demos/near-miss/list.als` with an Alloy provider
+that supports counterfactuals. For Forge, start `yarn dev:forge` and run
+`racket demos/near-miss/list.frg -O run_sterling serve -O sterling_port 17100`
+in another terminal. Open the [local viewer](http://localhost:8081/?17100)
+and run **listExample** in Explorer.
+
+- **This instance** shows which clauses hold and which were relaxed.
+  In a chain, the last node has no successor. In a ring, every node
+  belongs to its own transitive closure. Expand **Relaxed** to inspect
+  the bindings and expression values the provider returned.
+- **Previous** and **Next** move between sets of relaxed clauses.
+- **Require** applies to the next search. To rule out the chain, check
+  `all n: Node | some n.next` and choose **Find counterfactual**.
+  Unchecked clauses can still hold.
+- Also require `all n: Node | n not in n.^next` and search again.
+  The viewer keeps the ring and both selections when the search fails.
+  **Reset** restores the requirements that produced the displayed instance.
+
+Fixed requirements and the original UNSAT core appear below the table
+when the provider supplies them.

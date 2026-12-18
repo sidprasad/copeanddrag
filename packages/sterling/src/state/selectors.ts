@@ -118,6 +118,18 @@ export function selectProviderFeatures(state: SterlingState): string[] {
   return providerSelectors.selectProviderFeatures(state.provider);
 }
 
+/** An embedded host owns command selection and supplies the window name. */
+export function selectHostName(state: SterlingState): string | undefined {
+  return providerSelectors.selectHasFeature(state.provider, 'embedded')
+    ? selectProviderName(state) : undefined;
+}
+
+/** Only real trace states have solver indices. Time projections are local. */
+export function selectEvaluationState(state: SterlingState, datum: DatumParsed<any>) {
+  return state.provider.statefulEvaluation && selectDatumIsTrace(state, datum)
+    ? selectTimeIndex(state, datum) : undefined;
+}
+
 /**
  * Select whether a datum is natively stateful, meaning it is a trace.
  */

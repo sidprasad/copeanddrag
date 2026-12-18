@@ -13,6 +13,8 @@ function metaReceived(
   state.providerName = name || 'unknown provider';
   state.providerGenerators = generators?.slice();
   state.features = features?.slice() || [];
+  state.statefulEvaluation = action.payload.evaluator === 'alloy' ||
+    state.features.includes('stateful-evaluation');
 }
 
 /**

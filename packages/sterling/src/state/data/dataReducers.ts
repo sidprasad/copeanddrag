@@ -1,6 +1,13 @@
 import { current, PayloadAction } from '@reduxjs/toolkit';
 import { DataState } from './data';
 
+function failedSearchCleared(
+  state: DataState,
+  { payload }: PayloadAction<string>
+) {
+  delete state.failedSearches[payload];
+}
+
 /**
  * Set the active datum id.
  */
@@ -17,5 +24,6 @@ function dumpClicked(state: DataState) {
 
 export default {
   activeDatumSet,
+  failedSearchCleared,
   dumpClicked
 };

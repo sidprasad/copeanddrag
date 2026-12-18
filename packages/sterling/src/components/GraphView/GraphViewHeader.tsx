@@ -1,5 +1,5 @@
 import { Button, DatumParsed } from '@/sterling-connection';
-import { GraphViewHeaderButton } from './GraphViewHeaderButton';
+import { ViewHeaderButton } from '../common/ViewHeaderButton';
 
 interface GraphViewHeaderProps {
   datum: DatumParsed<any>;
@@ -18,7 +18,7 @@ const GraphViewHeader = (props: GraphViewHeaderProps) => {
       {buttons &&
         buttons.map((button: Button, index: number) => {
           return (
-            <GraphViewHeaderButton key={index} datumId={id} generatorId={generatorName} button={button} />
+            <ViewHeaderButton key={index} datumId={id} generatorId={generatorName} button={button} />
           );
         })}
     </div>

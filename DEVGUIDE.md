@@ -80,7 +80,35 @@ The app hides/shows UI features based on capabilities advertised by the provider
 }
 ```
 
-No features are currently gated this way; the mechanism (`selectHasFeature`) remains available for future capabilities.
+A host that supplies its own command result can advertise `"embedded"` in
+`features` and set `name` to its application name. The window title, navigation
+and help use that name. Explorer retains history and omits command selection.
+The host must answer the initial `data` request.
+
+Providers advertising `"stateful-evaluation"` or `evaluator: "alloy"` receive
+the selected zero-based trace index in `eval.payload.state`. The evaluator
+records the state with each expression. Legacy evaluators retain the first-state
+notice. Native trace buttons receive `click.payload.context.state` in Graph,
+Table and Script. A host can expose `{"text":"Fork here","onClick":"fork"}`
+and translate state `i` to Alloy's prefix length `i + 1`. Ordinary instances
+and viewer-only projections have no solver state index.
+
+For counterfactuals, include `nearMissOptions` on the original UNSAT result.
+Each search returns a fresh datum with `nearMiss.originalId`, `keep` and either
+`violations` with `previous` and `more`, or `reason: "fixed-unsat"`. Return the
+source clause verbatim in `formula.text` when available. The viewer displays
+it without reconstructing a declaration. A provider can signal exhaustion
+by updating the current witness with `nearMiss.more: "exhausted"`.
+
+The viewer keeps the source order of `nearMissOptions.rules`. Both `keep`
+and the sets in `previous` use zero-based indices into that array. Include
+the current relaxed set in `previous` and report `violations` in the same
+order as its indices. The viewer accepts either appended or prepended
+sets. Supply the bindings and evaluated expressions in `violations[].cases`.
+
+**This instance** describes the displayed witness. **Require** edits
+`keep` for a new search. On a failed refinement, the viewer retains the
+witness and the submitted selection. The diagram keeps its normal styling.
 
 ## Release flow
 
