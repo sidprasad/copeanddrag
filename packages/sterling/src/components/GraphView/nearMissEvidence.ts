@@ -19,12 +19,16 @@ export function hasDiagramEvidence({ bindings, evaluations }: BindingCase) {
   );
 }
 
-export function formatValue(value: Evaluation['value'], expanded = false) {
+export function formatValue(
+  value: Evaluation['value'],
+  expanded = false,
+  separator = ' + '
+) {
   if (!Array.isArray(value)) return { text: String(value), omitted: 0 };
   const rows = expanded ? value : value.slice(0, 8);
   return {
     text: rows.length
-      ? rows.map((row) => row.join(' -> ')).join(' + ')
+      ? rows.map((row) => row.join(' -> ')).join(separator)
       : 'none',
     omitted: value.length - rows.length
   };

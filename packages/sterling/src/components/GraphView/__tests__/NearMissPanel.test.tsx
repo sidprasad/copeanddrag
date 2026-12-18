@@ -118,10 +118,125 @@ it('starts once, shows the reported clause and navigates cached results', () => 
       })
     );
   });
-  expect(screen.getByText('No more rule sets')).toBeTruthy();
+  expect(screen.getByText('Counterfactual 2 of 2')).toBeTruthy();
   expect(
     screen.getByText('Next').closest('button')?.hasAttribute('disabled')
   ).toBe(true);
+  fireEvent.click(screen.getByText('Previous'));
+  expect(screen.getByText('Counterfactual 1 of 2')).toBeTruthy();
+});
+
+it('pairs each disk with its replicas and explains lone once per clause', () => {
+  const { receive, requests } = setup();
+  receive('2', {
+    originalId: '1',
+    previous: [[1]],
+    more: 'exhausted',
+    violations: [
+      {
+        formula: rules[1],
+        cases: [0, 1].map((i) => ({
+          bindings: [{ variable: 'd', atom: `inventory/Disk$${i}` }],
+          evaluations: [
+            {
+              expression: 'd.copies',
+              multiplicity: 'lone',
+              value: [
+                [`inventory/Replica$${4 - 2 * i}`],
+                [`inventory/Replica$${5 - 2 * i}`]
+              ]
+            }
+          ]
+        }))
+      }
+    ]
+  });
+  const table = screen.getByRole('table', {
+    name: 'lone d.copies'
+  }) as HTMLTableElement;
+  expect(
+    [...table.rows].map((row) => [...row.cells].map((c) => c.textContent))
+  ).toEqual([
+    ['d', 'd.copies (at most one)'],
+    ['inventory/Disk$0', 'inventory/Replica$4\ninventory/Replica$5'],
+    ['inventory/Disk$1', 'inventory/Replica$2\ninventory/Replica$3']
+  ]);
+  expect(screen.queryByText('Next')).toBeNull();
+  const disk = screen.getByText('inventory/Disk$1');
+  fireEvent.click(disk);
+  expect(table.rows[2].classList.contains('cf-selected')).toBe(true);
+  fireEvent.click(disk);
+  expect(table.querySelector('.cf-selected')).toBeNull();
+  expect(requests).toHaveLength(1);
+});
+
+it('shows empty sets and does not infer a violation from a negated operand', () => {
+  const { receive } = setup();
+  receive('2', {
+    originalId: '1',
+    violations: [
+      {
+        formula: rules[0],
+        cases: [
+          {
+            bindings: [{ variable: 'r', atom: 'Replica0' }],
+            evaluations: [
+              { expression: 'copies.r', value: [], multiplicity: 'some' }
+            ]
+          }
+        ]
+      },
+      {
+        formula: { ...rules[1], text: 'not lone d.copies' },
+        cases: [
+          {
+            bindings: [{ variable: 'd', atom: 'Disk0' }],
+            evaluations: [
+              {
+                expression: 'd.copies',
+                value: [['Replica1']],
+                multiplicity: 'lone'
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  });
+  expect(
+    screen.getByRole('columnheader', { name: /at least one/ })
+  ).toBeTruthy();
+  expect(screen.getByRole('cell', { name: 'none' })).toBeTruthy();
+  expect(screen.queryByText(/at most one/)).toBeNull();
+});
+
+it('keeps all assignments and expressions when cases do not share columns', () => {
+  const { receive } = setup();
+  receive('2', {
+    originalId: '1',
+    violations: [
+      {
+        formula: { ...rules[1], text: 'd != e and #d.copies < 2' },
+        cases: [
+          {
+            bindings: [
+              { variable: 'd', atom: 'Disk0' },
+              { variable: 'e', atom: 'Disk0' }
+            ],
+            evaluations: [
+              { expression: 'd != e', value: false },
+              { expression: '#d.copies', value: 2 }
+            ]
+          }
+        ]
+      }
+    ]
+  });
+  expect(screen.queryByRole('table')).toBeNull();
+  const text = document.querySelector('.cf-binding')?.textContent;
+  expect(text).toContain('d = Disk0, e = Disk0');
+  expect(text).toContain('d != e = false');
+  expect(text).toContain('#d.copies = 2');
 });
 
 it.each([{ keep: undefined }, { keep: [1, 0] }])(

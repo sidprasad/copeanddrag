@@ -26,13 +26,13 @@ const ListViewDatumItem = (props: ListViewDatumItemProps) => {
     selectDatumIsStatefulProjected(state, datum)
   );
   const report = datum.nearMiss;
+  const summary = report?.violations
+    ?.map(
+      ({ formula }) => formula.predicate || formula.signature || formula.text
+    )
+    .join(', ');
   const label = report?.violations
-    ? `Counterfactual ${report.previous?.length ?? 1} · ${report.violations
-        .map(
-          ({ formula }) =>
-            formula.predicate || formula.signature || formula.text
-        )
-        .join(', ')}`
+    ? `Counterfactual ${report.previous?.length || 1}`
     : report?.reason
     ? 'No counterfactual'
     : datum.nearMissOptions
@@ -45,8 +45,9 @@ const ListViewDatumItem = (props: ListViewDatumItemProps) => {
       aria-current={active || undefined}
       onClick={(event) => onClickItem(event, datum)}
     >
-      <RowItem className={cn} title={label}>
+      <RowItem className={cn} title={summary ? `${label} (${summary})` : label}>
         {label}
+        {summary && <span className='block truncate text-xs'>{summary}</span>}
       </RowItem>
       <RowItem className={cn}>
         {datum.evaluator && <Icon as={GoTerminal} />}

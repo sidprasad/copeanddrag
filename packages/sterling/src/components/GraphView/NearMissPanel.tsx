@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  FiChevronLeft,
-  FiChevronRight,
-  FiCrosshair,
-  FiSliders
-} from 'react-icons/fi';
-import {
   buttonClicked,
   type Datum,
   type NearMissFormula,
@@ -40,38 +34,72 @@ function Source({ rule }: { rule: NearMissFormula }) {
   );
 }
 
-// A provider can also report the operand of a negated expression. Only
-// annotate a multiplicity when the value actually violates it.
-function mismatch(kind?: string, size?: number) {
-  if (size === undefined) return;
-  if (kind === 'lone' && size > 1) return 'At most 1';
-  if (kind === 'some' && size === 0) return 'At least 1';
-  if (kind === 'one' && size !== 1) return 'Exactly 1';
-  if (kind === 'no' && size > 0) return 'Exactly 0';
+type EvaluationItem = BindingCase['evaluations'][number];
+
+// A provider may report the operand of a negation. Only explain a bound
+// when the reported values actually violate it.
+function requirement({ multiplicity, value }: EvaluationItem) {
+  if (!Array.isArray(value)) return;
+  if (multiplicity === 'lone' && value.length > 1) return 'at most one';
+  if (multiplicity === 'some' && !value.length) return 'at least one';
+  if (multiplicity === 'one' && value.length !== 1) return 'exactly one';
+  if (multiplicity === 'no' && value.length) return 'must be empty';
 }
 
-function Evaluation({ item }: { item: BindingCase['evaluations'][number] }) {
+function columnsFor(cases: BindingCase[]) {
+  const first = cases[0];
+  if (!first?.bindings.length || !first.evaluations.length) return;
+  const variable = first.bindings[0].variable;
+  const expression = first.evaluations[0].expression;
+  if (
+    !cases.every(
+      ({ bindings, evaluations }) =>
+        bindings.length === 1 &&
+        bindings[0].variable === variable &&
+        evaluations.length === 1 &&
+        evaluations[0].expression === expression
+    )
+  )
+    return;
+  const bound = requirement(first.evaluations[0]);
+  return {
+    variable,
+    expression,
+    bound: cases.every((c) => requirement(c.evaluations[0]) === bound)
+      ? bound
+      : undefined
+  };
+}
+
+function Evaluation({
+  item,
+  inTable = false
+}: {
+  item: EvaluationItem;
+  inTable?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const { text, omitted } = formatValue(item.value, expanded);
-  const total = Array.isArray(item.value) ? item.value.length : undefined;
-  const expected = mismatch(item.multiplicity, total);
+  const { text, omitted } = formatValue(
+    item.value,
+    expanded,
+    inTable ? '\n' : undefined
+  );
   return (
     <div>
-      <Code text={item.expression} /> {omitted ? 'includes' : '='}{' '}
+      {!inTable && (
+        <>
+          <Code text={item.expression} /> {omitted ? 'includes' : '='}{' '}
+        </>
+      )}
       <Code text={text} />
-      {(expanded || omitted > 0) && (
+      {Array.isArray(item.value) && (expanded || omitted > 0) && (
         <button
           className='cf-link'
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? 'Show fewer' : `Show all ${total} tuples`}
+          {expanded ? 'Show fewer' : `Show all ${item.value.length} tuples`}
         </button>
-      )}
-      {expected && (
-        <span className='cf-count'>
-          {expected} · {total} found
-        </span>
       )}
     </div>
   );
@@ -100,60 +128,85 @@ function Evidence({
   const open = expanded || (selected && (focus.binding ?? 0) > 0);
   const canFocus = select && multiple && cases.some(hasDiagramEvidence);
 
+  const columns = columnsFor(cases);
+  const rows = (long && !open ? cases.slice(0, 1) : cases).map(
+    (example, binding) => {
+      const active = selected && focus.binding === binding;
+      const label = example.bindings
+        .map((b) => `${b.variable} = ${b.atom}`)
+        .join(', ');
+      const name = columns ? String(example.bindings[0].atom) : label;
+      const target =
+        select && cases.length > 1 && hasDiagramEvidence(example) ? (
+          <button
+            className='cf-link'
+            aria-pressed={active}
+            aria-label={`Highlight binding ${binding + 1} of clause ${
+              clause + 1
+            }, ${label}`}
+            title={active ? 'Show all evidence' : 'Highlight in diagram'}
+            onClick={() => select(active ? undefined : { clause, binding })}
+          >
+            <code>{name || `Case ${binding + 1}`}</code>
+          </button>
+        ) : (
+          name && <code>{name}</code>
+        );
+      return columns ? (
+        <tr key={binding} className={active ? 'cf-selected' : undefined}>
+          <th scope='row'>{target}</th>
+          <td>
+            <Evaluation item={example.evaluations[0]} inTable />
+          </td>
+        </tr>
+      ) : (
+        <div
+          className={active ? 'cf-binding cf-selected' : 'cf-binding'}
+          key={binding}
+        >
+          {target}
+          {example.evaluations.map((e, i) => (
+            <Evaluation item={e} key={i} />
+          ))}
+        </div>
+      );
+    }
+  );
+
   return (
     <article className='cf-rule'>
-      <Source rule={formula} />
-      {canFocus ? (
-        <button
-          className='cf-target cf-code-block'
-          aria-pressed={whole}
-          aria-label={`Highlight clause ${clause + 1}, ${formula.text}`}
-          title={
-            whole ? 'Show all evidence' : 'Highlight this clause in the diagram'
-          }
-          onClick={() => select(whole ? undefined : { clause })}
-        >
-          <Code text={formula.text} />
-          <FiCrosshair aria-hidden='true' />
-        </button>
+      <div className='cf-rule-heading'>
+        <Source rule={formula} />
+        {canFocus && (
+          <button
+            className='cf-link'
+            aria-pressed={whole}
+            aria-label={`Highlight clause ${clause + 1}, ${formula.text}`}
+            onClick={() => select(whole ? undefined : { clause })}
+          >
+            Highlight
+          </button>
+        )}
+      </div>
+      <Code text={formula.text} block />
+      {columns ? (
+        <table className='cf-values' aria-label={formula.text}>
+          <thead>
+            <tr>
+              <th scope='col'>
+                <code>{columns.variable}</code>
+              </th>
+              <th scope='col'>
+                <Code text={columns.expression} />
+                {columns.bound && <span> ({columns.bound})</span>}
+              </th>
+            </tr>
+          </thead>
+          <tbody>{rows}</tbody>
+        </table>
       ) : (
-        <Code text={formula.text} block />
+        rows
       )}
-      {(long && !open ? cases.slice(0, 1) : cases).map((example, binding) => {
-        const active = selected && focus.binding === binding;
-        const label = example.bindings
-          .map((b) => `${b.variable} = ${b.atom}`)
-          .join(', ');
-        return (
-          <div className='cf-binding' key={binding}>
-            {select && cases.length > 1 && hasDiagramEvidence(example) ? (
-              <button
-                className='cf-target'
-                aria-pressed={active}
-                aria-label={`Highlight binding ${binding + 1} of clause ${
-                  clause + 1
-                }, ${label}`}
-                title={
-                  active
-                    ? 'Show all evidence'
-                    : 'Highlight this binding in the diagram'
-                }
-                onClick={() => select(active ? undefined : { clause, binding })}
-              >
-                <code className='cf-atoms'>
-                  {label || `Case ${binding + 1}`}
-                </code>
-                <FiCrosshair aria-hidden='true' />
-              </button>
-            ) : (
-              label && <code className='cf-atoms'>{label}</code>
-            )}
-            {example.evaluations.map((e, i) => (
-              <Evaluation item={e} key={i} />
-            ))}
-          </div>
-        );
-      })}
       {long && (
         <button
           className='cf-link'
@@ -398,7 +451,16 @@ export function NearMissPanel({ datum }: { datum: Datum }) {
     return (
       <p role='alert'>Original search unavailable. Run the command again.</p>
     );
-  const last = report.more === 'exhausted';
+  const position = report.previous?.length || 1;
+  const last = results.find(
+    ({ nearMiss }) =>
+      nearMiss?.violations &&
+      nearMiss.more === 'exhausted' &&
+      sameRules(nearMiss.keep ?? [], pins)
+  )?.nearMiss;
+  const total = last?.violations ? last.previous?.length : undefined;
+  const single =
+    report.more === 'exhausted' && !previous && !next && position === 1;
   return (
     <section
       className='cf-panel cf-witness'
@@ -407,7 +469,8 @@ export function NearMissPanel({ datum }: { datum: Datum }) {
     >
       <div className='cf-bar'>
         <h2 ref={heading} tabIndex={-1} aria-live='polite'>
-          Counterfactual {report.previous?.length || 1}
+          Counterfactual{!single && ` ${position}`}
+          {total && total > 1 ? ` of ${total}` : null}
         </h2>
         {options && (
           <button
@@ -418,32 +481,33 @@ export function NearMissPanel({ datum }: { datum: Datum }) {
               setEditing(true);
             }}
           >
-            <FiSliders aria-hidden='true' /> Rules
+            Rules
             {pins.length > 0 && ` (${pins.length} kept)`}
           </button>
         )}
-        <div className='cf-navigation'>
-          <button
-            aria-label='Previous counterfactual'
-            disabled={waiting || !previous}
-            onClick={() => previous && show(previous.id)}
-          >
-            <FiChevronLeft aria-hidden='true' /> Previous
-          </button>
-          <button
-            aria-label='Next counterfactual'
-            disabled={
-              waiting || (!next && (!connected || report.more !== 'available'))
-            }
-            onClick={() =>
-              next ? show(next.id) : search(pins, report.previous)
-            }
-          >
-            {waiting ? 'Searching…' : 'Next'}{' '}
-            <FiChevronRight aria-hidden='true' />
-          </button>
-          {last && <span role='status'>No more rule sets</span>}
-        </div>
+        {!single && (
+          <div className='cf-navigation'>
+            <button
+              aria-label='Previous counterfactual'
+              disabled={waiting || !previous}
+              onClick={() => previous && show(previous.id)}
+            >
+              Previous
+            </button>
+            <button
+              aria-label='Next counterfactual'
+              disabled={
+                waiting ||
+                (!next && (!connected || report.more !== 'available'))
+              }
+              onClick={() =>
+                next ? show(next.id) : search(pins, report.previous)
+              }
+            >
+              {waiting ? 'Searching…' : 'Next'}
+            </button>
+          </div>
+        )}
       </div>
       {alert && <p role='alert'>{alert}</p>}
       {view === 'EditView' && (
@@ -452,8 +516,8 @@ export function NearMissPanel({ datum }: { datum: Datum }) {
       <div className='cf-evidence-heading'>
         <h3>
           {violations.length === 1
-            ? 'Relaxed clause'
-            : `${violations.length} relaxed clauses`}
+            ? 'Violated clause'
+            : `${violations.length} violated clauses`}
         </h3>
         {select && focus && (
           <button className='cf-link' onClick={() => select()}>

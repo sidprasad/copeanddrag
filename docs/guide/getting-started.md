@@ -60,12 +60,14 @@ Open the [local viewer](http://localhost:8081/?17100) and run **placement**.
   Uncheck one and try again. The optional UNSAT core is also under **Rules**.
 
 Each clause appears with its source location when available. Forge sends
-expanded formulas. A binding such as `d = Disk1` identifies the atom used to
-evaluate the clause. The result `none` denotes the empty relation.
+expanded formulas. For a rule like `all d: Disk | lone d.copies`, the table
+lists each disk that violates the rule under `d` and its replicas under
+`d.copies`. The rule allows at most one replica per disk. An empty result
+appears as `none`.
 
-The graph initially highlights all reported evidence. When several clauses
-or bindings are available, select one with a crosshair to isolate its atoms
-and edges. Select it again or choose **Show all evidence** to restore the
+The graph initially highlights all reported evidence. Choose **Highlight**
+beside a clause or select an underlined atom to isolate its part of the
+diagram. Select it again or choose **Show all evidence** to restore the
 overview. Each counterfactual remembers its selection.
 
 Expand long lists to see the remaining bindings or tuples. Collapsing the
