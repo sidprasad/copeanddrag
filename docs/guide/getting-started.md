@@ -47,7 +47,7 @@ UNSAT in the original scope.
 Try the linked list in `demos/near-miss/list.als` with an Alloy provider
 that supports counterfactuals. For Forge, start `yarn dev:forge` and run
 `racket demos/near-miss/list.frg -O run_sterling serve -O sterling_port 17100`
-in another terminal. Open the [local viewer](http://localhost:8081/?17100)
+in another terminal. Open `http://localhost:8081/?17100`
 and run **listExample** in Explorer.
 
 - **This instance** shows which clauses hold and which were relaxed.
