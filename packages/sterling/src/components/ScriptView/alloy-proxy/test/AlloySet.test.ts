@@ -26,17 +26,17 @@ describe('AlloySet Join', () => {
     it('Joining with a non-AlloySet object (via unchecked code) produces an error', () => {        
         const arrayMistake: unknown = [1,2,3] 
         const objectMistake: unknown = {x: 50, y: 50}
-        expect(() => fldAB.join(arrayMistake as AlloySet)).toThrowError()
-        expect(() => fldAB.join(objectMistake as AlloySet)).toThrowError()
+        expect(() => fldAB.join(arrayMistake as AlloySet)).toThrow()
+        expect(() => fldAB.join(objectMistake as AlloySet)).toThrow()
     })
 
 
     it('Necessarily empty join produces an error', () => {
-        expect( () => fldAB.join(fldAB)).toThrowError()
+        expect( () => fldAB.join(fldAB)).toThrow()
 
         // TODO: this feature isn't complete. Only joining two _fields_ will
         //  produce the error, because fields are AlloyTypedSets
-        // expect( () => sigBNoProxy.join(fldAB)).toThrowError()
+        // expect( () => sigBNoProxy.join(fldAB)).toThrow()
     })
 
   
