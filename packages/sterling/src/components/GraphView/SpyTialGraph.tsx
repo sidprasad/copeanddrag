@@ -1,4 +1,4 @@
-import { presentViolation } from './nearMissEvidence';
+import { useEvidenceRenderer } from './useEvidenceRenderer';
 import { DatumParsed } from '@/sterling-connection';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { parseCndFile, type CndProjection, type SequencePolicyName } from '../../utils/cndPreParser';
@@ -119,6 +119,7 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
   const graphContainerRef = useRef<HTMLDivElement>(null);
   const graphElementRef = useRef<HTMLElementTagNameMap['webcola-cnd-graph'] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const draw = useEvidenceRenderer(datum, graphElementRef, setError);
   const [isLoading, setIsLoading] = useState(true);
   const [isCndCoreReady, setIsCndCoreReady] = useState(hasSpytialCore());
   const isInitializedRef = useRef(false);
@@ -138,6 +139,10 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
   sequencePolicyNameRef.current = sequencePolicyName;
   const projectionSelectionsRef = useRef(projectionSelections);
   projectionSelectionsRef.current = projectionSelections;
+  // This is a seed for the next content change. A fresh viewport snapshot
+  // from the parent must not trigger another layout or recenter the graph.
+  const priorStateRef = useRef(priorState);
+  priorStateRef.current = priorState;
 
   // Use a ref to store the latest onLayoutStateChange callback
   // This avoids stale closure issues in event listeners
@@ -181,7 +186,7 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
   /**
    * Load and render the graph using SpyTial/CnD
    */
-  const loadGraph = useCallback(async () => {
+  const loadGraph = useCallback(async (signal: AbortSignal) => {
     if (!graphElementRef.current) return;
     
     setIsLoading(true);
@@ -372,6 +377,7 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
 
         // Build render options with sequence policy support
         const renderOptions: any = {};
+        const priorState = priorStateRef.current;
         const hasPriorState = priorState && priorState.positions && priorState.positions.length > 0;
         const currentSequencePolicy = sequencePolicyNameRef.current;
 
@@ -407,24 +413,14 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
           renderOptions.priorPositions = priorState;
         }
 
-        const evidence = datum.nearMiss?.violations?.map(presentViolation) ?? [];
-        if (evidence.length) {
-          const edges = evidence.flatMap(v => v.edges);
-          for (const edge of layoutResult.layout.edges) {
-            if (edges.some(t => t.relation === edge.relationName &&
-                t.source === edge.source.id && t.target === edge.target.id)) {
-              edge.highlight = '#e09b24';
-            }
-          }
-        }
-        await graphElementRef.current.renderLayout(
+        await draw(
           layoutResult.layout,
           Object.keys(renderOptions).length > 0 ? renderOptions : undefined
         );
 
-        if (evidence.length) {
-          graphElementRef.current.highlightNodes?.([...new Set(evidence.flatMap(v => v.atoms))]);
-        }
+        // Navigating to another result can dispose or reuse this graph while
+        // layout is pending. Never apply the old witness to a new diagram.
+        if (signal.aborted || !graphElementRef.current) return;
 
         // Re-fit the viewport to the freshly rendered content. With morph
         // transitions the graph restores the prior viewport and suppresses its
@@ -441,11 +437,12 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
 
       setIsLoading(false);
     } catch (err: any) {
+      if (signal.aborted) return;
       console.error('Error rendering SpyTial graph:', err);
       setError(`Error rendering graph: ${err.message}`);
       setIsLoading(false);
     }
-  }, [datum.data, datum.id, cndSpec, timeIndex, priorState]);
+  }, [draw, datum.data, datum.id, cndSpec, timeIndex]);
 
   // Create and mount the webcola-cnd-graph element once.
   // useLayoutEffect (not useEffect) so the cleanup runs synchronously during the
@@ -470,7 +467,7 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
     graphElement.style.cssText = `
       width: 100%;
       height: 100%;
-      min-height: 400px;
+      min-height: 0;
       display: block;
     `;
 
@@ -550,7 +547,9 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
   // Load graph when datum, cndSpec, timeIndex changes, BUT only after CndCore is ready
   useEffect(() => {
     if (graphElementRef.current && isCndCoreReady) {
-      loadGraph();
+      const request = new AbortController();
+      loadGraph(request.signal);
+      return () => request.abort();
     }
   }, [datum.data, cndSpec, timeIndex, loadGraph, isCndCoreReady]);
 
@@ -574,7 +573,7 @@ const SpyTialGraph = (props: SpyTialGraphProps) => {
         style={{
           flex: 1,
           position: 'relative',
-          minHeight: '400px',
+          minHeight: 0,
           cursor: 'default'
         }}
       />

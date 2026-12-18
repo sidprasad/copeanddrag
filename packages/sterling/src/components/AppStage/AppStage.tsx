@@ -12,10 +12,10 @@ const AppStage = () => {
   const datum = useSterlingSelector(selectActiveDatum);
   const diagnostic = datum?.nearMiss || datum?.nearMissOptions;
   return (
-    <Pane display="flex" flexDirection="column">
+    <Pane display="flex" className={datum?.nearMiss?.violations ? "cf-stage" : undefined}>
       {datum && diagnostic && <NearMissPanel key={datum.id} datum={datum} />}
       {(!diagnostic || datum?.nearMiss?.violations) && (
-        <div className="relative flex-1 min-h-0">
+        <div className="relative flex-1 min-h-0 min-w-0">
           {mainView === 'GraphView' && <GraphView />}
           {mainView === 'TableView' && <TableView />}
           {mainView === 'ScriptView' && <ScriptView />}

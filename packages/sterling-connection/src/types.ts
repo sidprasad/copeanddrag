@@ -18,6 +18,7 @@ export interface Button {
 
 export interface NearMissFormula {
   text: string;
+  signature?: string;
   predicate: string | false;
   file: string | false;
   line: number | false;
@@ -40,8 +41,8 @@ export interface NearMissViolation {
   }[];
 }
 
-export type NearMissReport = { originalId: string } & (
-  | { violations: NearMissViolation[]; reason?: never; more?: 'available' | 'exhausted'; keep?: number[]; previous?: number[][] }
+export type NearMissReport = { originalId: string; keep?: number[] } & (
+  | { violations: NearMissViolation[]; reason?: never; more?: 'available' | 'exhausted'; previous?: number[][] }
   | { reason: 'fixed-unsat'; violations?: never }
 );
 

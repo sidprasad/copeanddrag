@@ -20,13 +20,11 @@ function evalRequested(
   state: EvaluatorState,
   action: PayloadAction<EvalExpression>
 ) {
-  const { id, datumId, expression } = action.payload;
+  const { id, datumId } = action.payload;
   const order = state.orderByDatumId[datumId] || [];
   state.nextExpressionId += 1;
   state.expressionsById[id] = {
-    id,
-    datumId,
-    expression,
+    ...action.payload,
     result: ''
   };
   state.orderByDatumId[datumId] = [id, ...order];

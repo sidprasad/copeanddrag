@@ -3,7 +3,7 @@ import { Modal, ModalBody, ModalCloseButton,
          Box, Link,
          Divider} from '@chakra-ui/react';
 import { useSterlingSelector } from 'sterling/src/state/hooks';
-import { selectMainView } from 'sterling/src/state/selectors';
+import { selectMainView, selectHostName } from 'sterling/src/state/selectors';
 
 interface HelpProps {
   isOpen: boolean,
@@ -17,6 +17,7 @@ export const TEXT_close_help_modal = "Close"
  * interacting with Cope and Drag in various visualizers.
  */
 export function HelpModal({isOpen, onClose}: HelpProps) {  
+  const hostName = useSterlingSelector(selectHostName);
   const mainView = useSterlingSelector(selectMainView);
  
   return (
@@ -27,14 +28,14 @@ export function HelpModal({isOpen, onClose}: HelpProps) {
       >
         <ModalOverlay />
         <ModalContent maxW="70rem" >
-          <ModalHeader><Center>Using Cope and Drag</Center></ModalHeader>
+          <ModalHeader><Center>Using {hostName || 'Cope and Drag'}</Center></ModalHeader>
           <ModalCloseButton />
 
           <ModalBody pb={6}>
             <Box as="ul" listStyleType="circle">
                 <li>Use the <strong>evaluator</strong> tab to query the value of expressions and constraints.</li>
-                <li>The <strong>explorer</strong> tab lets you pick a run to visualize. Click on any prior instance to reload it in the visualizer.</li>
-                <li>Read the full <Link color="blue.500" fontWeight="semibold" href="https://www.siddharthaprasad.com/copeanddrag/cnd/" isExternal>Cope and Drag documentation</Link> for a complete guide.</li>
+                <li>Use <strong>Explorer</strong> to return to an earlier result.</li>
+                {!hostName && <li>Read the full <Link color="blue.500" fontWeight="semibold" href="https://www.siddharthaprasad.com/copeanddrag/cnd/" isExternal>Cope and Drag documentation</Link> for a complete guide.</li>}
             </Box>
             <Divider orientation="horizontal" colorScheme="blackAlpha" />
             {mainView === 'ScriptView' && <ScriptViewHelp/>}

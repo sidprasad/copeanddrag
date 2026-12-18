@@ -57,6 +57,8 @@ export interface EvalExpression {
    * The expression to evaluate.
    */
   expression: string;
+  /** Zero-based trace state for providers supporting stateful evaluation. */
+  state?: number;
 }
 
 /**

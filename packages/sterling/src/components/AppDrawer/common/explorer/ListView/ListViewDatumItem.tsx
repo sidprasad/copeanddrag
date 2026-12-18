@@ -25,13 +25,29 @@ const ListViewDatumItem = (props: ListViewDatumItemProps) => {
   const statefulProjected = useSterlingSelector((state) =>
     selectDatumIsStatefulProjected(state, datum)
   );
-  const kind = datum.nearMiss?.violations ? 'Counterfactual' : datum.nearMiss?.reason
-    ? 'Diagnosis' : datum.nearMissOptions ? 'UNSAT' : 'Instance';
+  const report = datum.nearMiss;
+  const label = report?.violations
+    ? `Counterfactual ${report.previous?.length ?? 1} · ${report.violations
+        .map(
+          ({ formula }) =>
+            formula.predicate || formula.signature || formula.text
+        )
+        .join(', ')}`
+    : report?.reason
+    ? 'No counterfactual'
+    : datum.nearMissOptions
+    ? 'UNSAT'
+    : `Instance ${datum.id}`;
   const cn = active ? 'text-on-accent bg-accent' : '';
 
   return (
-    <Row onClick={(event) => onClickItem(event, datum)}>
-      <RowItem className={cn}>{kind} {datum.id} (from: '{datum.generatorName ?? 'UNNAMED'}')</RowItem>
+    <Row
+      aria-current={active || undefined}
+      onClick={(event) => onClickItem(event, datum)}
+    >
+      <RowItem className={cn} title={label}>
+        {label}
+      </RowItem>
       <RowItem className={cn}>
         {datum.evaluator && <Icon as={GoTerminal} />}
       </RowItem>

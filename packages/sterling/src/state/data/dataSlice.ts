@@ -1,4 +1,8 @@
-import { dataReceived } from '@/sterling-connection';
+import {
+  buttonClicked,
+  dataReceived,
+  sterlingDisconnected
+} from '@/sterling-connection';
 import { createSlice } from '@reduxjs/toolkit';
 import { DataState, newDataState } from './data';
 import reducers from './dataReducers';
@@ -11,8 +15,23 @@ const dataSlice = createSlice({
   initialState,
   reducers,
   extraReducers: (builder) =>
-    builder.addCase(dataReceived, extraReducers.dataReceived)
+    builder
+      .addCase(dataReceived, extraReducers.dataReceived)
+      .addCase(buttonClicked, (state, { payload }) => {
+        if (
+          payload.onClick !== 'near-miss' ||
+          !payload.id ||
+          !state.datumById[payload.id]
+        )
+          return;
+        const { originalId, keep } = payload.context;
+        state.searches[originalId] = { from: payload.id, keep };
+        delete state.datumById[payload.id].diagnosticError;
+      })
+      .addCase(sterlingDisconnected, (state) => {
+        state.searches = {};
+      })
 });
 
-export const { activeDatumSet, dumpClicked } = dataSlice.actions;
+export const { activeDatumSet, dumpClicked, evidenceFocused } = dataSlice.actions;
 export default dataSlice.reducer;

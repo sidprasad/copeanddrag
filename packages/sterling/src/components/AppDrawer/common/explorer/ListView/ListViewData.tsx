@@ -21,7 +21,7 @@ const ListViewData = (props: ListViewDataProps) => {
   );
 
   return (
-    <div className='w-full grid grid-cols-[minmax(max-content,auto)_repeat(2,min-content)]'>
+    <div className='w-full'>
       {data
       .map((datum) => {
         const { id } = datum;

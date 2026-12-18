@@ -1,61 +1,70 @@
 import type { NearMissFormula, NearMissViolation } from '@/sterling-connection';
+import type { EvidenceFocus } from '../../state/data/data';
 
 export function sourceLocation({ file, line }: NearMissFormula) {
   const filename = file && file.split(/[\\/]/).pop();
   return filename && line ? `${filename}:${line}` : undefined;
 }
 
-/** Explain and highlight the same binding and the same sample of its tuples. */
-export function presentViolation({ cases }: NearMissViolation) {
+export type BindingCase = NearMissViolation['cases'][number];
+type Evaluation = BindingCase['evaluations'][number];
+
+export function hasDiagramEvidence({ bindings, evaluations }: BindingCase) {
+  return (
+    bindings.length > 0 ||
+    evaluations.some(
+      ({ value, tuples }) =>
+        (Array.isArray(value) && value.length > 0) || !!tuples?.length
+    )
+  );
+}
+
+export function formatValue(value: Evaluation['value'], expanded = false) {
+  if (!Array.isArray(value)) return { text: String(value), omitted: 0 };
+  const rows = expanded ? value : value.slice(0, 8);
+  return {
+    text: rows.length
+      ? rows.map((row) => row.join(' -> ')).join(' + ')
+      : 'none',
+    omitted: value.length - rows.length
+  };
+}
+
+// Array keys preserve direction, field identity and punctuation in atom labels.
+function edgeKey(relation: string, source: string, target: string) {
+  return JSON.stringify([relation, source, target]);
+}
+
+// Use every reported tuple, even when its printed value is collapsed. A
+// derived pair is evidence about atoms, not a claim that a field links them.
+export function diagramEvidence(
+  violations: NearMissViolation[],
+  focus?: EvidenceFocus
+) {
   const atoms = new Set<string>();
-  const edges: { relation: string; source: string; target: string }[] = [];
-  const example = cases[0];
-  const bindings = example?.bindings ?? [];
-  for (const { atom } of bindings) atoms.add(String(atom));
-  const evaluations = (example?.evaluations ?? []).map(
-    ({ expression, value, relation, tuples, multiplicity }) => {
-      if (!Array.isArray(value)) {
-        return { expression, valueText: String(value), omitted: 0 };
-      }
-      const shown = value.slice(0, 8);
-      for (const row of shown) {
-        for (const atom of row) atoms.add(String(atom));
-      }
-      for (const row of tuples?.slice(0, shown.length) ?? []) {
-        for (const atom of row) atoms.add(String(atom));
-        if (relation && row.length === 2) {
-          edges.push({
-            relation,
-            source: String(row[0]),
-            target: String(row[1])
-          });
+  const edges = new Set<string>();
+  violations.forEach(({ cases }, clause) => {
+    if (focus && focus.clause !== clause) return;
+    cases.forEach(({ bindings, evaluations }, binding) => {
+      if (focus?.binding !== undefined && focus.binding !== binding) return;
+      for (const b of bindings) atoms.add(String(b.atom));
+      for (const { value, relation, tuples } of evaluations) {
+        if (Array.isArray(value)) {
+          for (const row of value)
+            for (const atom of row) atoms.add(String(atom));
+        }
+        for (const row of tuples ?? []) {
+          for (const atom of row) atoms.add(String(atom));
+          if (relation && row.length === 2) {
+            edges.add(edgeKey(relation, String(row[0]), String(row[1])));
+          }
         }
       }
-      return {
-        expression,
-        // These are displayed relation values, using the instance's atom labels.
-        // Keep truncation metadata out of the code: an abbreviated value is not
-        // an equality with the complete evaluated expression.
-        valueText: shown.length
-          ? shown.map((row) => row.join(' -> ')).join(' + ')
-          : 'none',
-        omitted: value.length - shown.length,
-        total: value.length,
-        multiplicity,
-        cardinality:
-          value.length === 0
-            ? 'This value is empty.'
-            : `This value contains ${value.length} ${
-                value[0].length === 1 ? 'atom' : 'tuple'
-              }${value.length === 1 ? '' : 's'}.`
-      };
-    }
-  );
+    });
+  });
   return {
-    bindings,
-    evaluations,
-    caseCount: cases.length,
     atoms: [...atoms],
-    edges
+    matches: (relation: string, source: string, target: string) =>
+      edges.has(edgeKey(relation, source, target))
   };
 }

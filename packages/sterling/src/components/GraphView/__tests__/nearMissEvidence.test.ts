@@ -1,4 +1,9 @@
-import { sourceLocation, presentViolation } from '../nearMissEvidence';
+import {
+  sourceLocation,
+  diagramEvidence,
+  formatValue,
+  hasDiagramEvidence
+} from '../nearMissEvidence';
 
 const formula = {
   text: 'all d: Disk | lone d.copies',
@@ -19,138 +24,112 @@ it('identifies the source rule and handles formulas without a source location', 
   ).toBeUndefined();
 });
 
-it('uses the same sample for the explanation and the directed field highlights', () => {
-  const replicas = Array.from({ length: 9 }, (_, i) => [`Replica${i}`]);
-  const { bindings, evaluations, caseCount, atoms, edges } = presentViolation({
-    formula,
-    cases: [
+const copies = (disk: string, count: number) => {
+  const replicas = Array.from({ length: count }, (_, i) => [`Replica${i}`]);
+  return {
+    bindings: [{ variable: 'd', atom: disk }],
+    evaluations: [
       {
-        bindings: [{ variable: 'd', atom: 'Disk0' }],
-        evaluations: [
-          {
-            expression: 'Disk0.copies',
-            value: replicas,
-            multiplicity: 'lone',
-            relation: 'copies',
-            tuples: replicas.map((row) => ['Disk0', ...row])
-          }
-        ]
-      },
-      { bindings: [{ variable: 'd', atom: 'Disk1' }], evaluations: [] }
+        expression: disk + '.copies',
+        value: replicas,
+        relation: 'copies',
+        tuples: replicas.map((row) => [disk, ...row])
+      }
     ]
+  };
+};
+
+it('highlights all bindings and tuples, independent of text expansion', () => {
+  const cases = [copies('Disk0', 9), copies('Disk1', 1)];
+  const { atoms, matches } = diagramEvidence([{ formula, cases }]);
+  expect(atoms).toEqual([
+    'Disk0',
+    ...cases[0].evaluations[0].value.flat(),
+    'Disk1'
+  ]);
+  expect(matches('copies', 'Disk0', 'Replica8')).toBe(true);
+  expect(matches('copies', 'Disk1', 'Replica0')).toBe(true);
+  expect(matches('copies', 'Replica0', 'Disk1')).toBe(false);
+  expect(matches('moved', 'Disk1', 'Replica0')).toBe(false);
+  expect(formatValue(cases[0].evaluations[0].value)).toEqual({
+    text: 'Replica0 + Replica1 + Replica2 + Replica3 + Replica4 + Replica5 + Replica6 + Replica7',
+    omitted: 1
   });
-  expect(bindings).toEqual([{ variable: 'd', atom: 'Disk0' }]);
-  expect(caseCount).toBe(2);
-  expect(evaluations).toEqual([
+  expect(formatValue(cases[0].evaluations[0].value, true).text).toMatch(
+    /Replica8$/
+  );
+});
+
+it('isolates a clause or a specific binding, including a binding with an empty field', () => {
+  const violations = [
+    { formula, cases: [copies('A', 2), copies('B', 0)] },
+    { formula, cases: [copies('C', 2)] }
+  ];
+  const first = diagramEvidence(violations, { clause: 0 });
+  expect(first.atoms).toEqual(['A', 'Replica0', 'Replica1', 'B']);
+  expect(first.matches('copies', 'C', 'Replica0')).toBe(false);
+  expect(diagramEvidence(violations, { clause: 0, binding: 1 }).atoms).toEqual([
+    'B'
+  ]);
+  expect(diagramEvidence(violations, { clause: 1, binding: 0 }).atoms).toEqual([
+    'C',
+    'Replica0',
+    'Replica1'
+  ]);
+});
+
+it('keeps derived pairs and ternary fields out of the binary edge highlights', () => {
+  const { atoms, matches } = diagramEvidence([
     {
-      expression: 'Disk0.copies',
-      valueText:
-        'Replica0 + Replica1 + Replica2 + Replica3 + Replica4 + Replica5 + Replica6 + Replica7',
-      omitted: 1,
-      total: 9,
-      multiplicity: 'lone',
-      cardinality: 'This value contains 9 atoms.'
+      formula,
+      cases: [
+        {
+          bindings: [{ variable: 'r', atom: 0 }],
+          evaluations: [
+            { expression: '^next', value: [['A', 'B']] },
+            {
+              expression: 'entries',
+              value: [['A', 0, 'C']],
+              relation: 'entries',
+              tuples: [['A', 0, 'C']]
+            },
+            {
+              expression: 'copies.r',
+              multiplicity: 'some',
+              value: [],
+              relation: 'copies',
+              tuples: []
+            },
+            { expression: 'some copies', value: false }
+          ]
+        }
+      ]
     }
   ]);
-  expect(edges).toEqual(
-    replicas
-      .slice(0, 8)
-      .map(([target]) => ({ relation: 'copies', source: 'Disk0', target }))
-  );
-  expect(atoms).toEqual(['Disk0', ...replicas.slice(0, 8).flat()]);
-});
-
-it('keeps derived pairs, ternary field tuples, and empty fields out of the binary edge highlights', () => {
-  const { evaluations, edges, atoms } = presentViolation({
-    formula,
-    cases: [
-      {
-        bindings: [{ variable: 'r', atom: 0 }],
-        evaluations: [
-          { expression: '^next', value: [['A', 'B']] },
-          {
-            expression: 'entries',
-            value: [['A', 0, 'C']],
-            relation: 'entries',
-            tuples: [['A', 0, 'C']]
-          },
-          {
-            expression: 'copies.r',
-            multiplicity: 'some',
-            value: [],
-            relation: 'copies',
-            tuples: []
-          },
-          { expression: 'some copies', value: false }
-        ]
-      }
-    ]
-  });
-  expect(edges).toEqual([]);
   expect(atoms).toEqual(['0', 'A', 'B', 'C']);
-  expect(evaluations.map((e) => e.valueText)).toEqual([
-    'A -> B',
-    'A -> 0 -> C',
-    'none',
-    'false'
-  ]);
-  expect(evaluations[2]).toMatchObject({
-    multiplicity: 'some',
-    cardinality: 'This value is empty.',
-    total: 0,
-    omitted: 0
-  });
-  expect(evaluations[3]).not.toHaveProperty('cardinality');
+  expect(matches('next', 'A', 'B')).toBe(false);
+  expect(matches('entries', 'A', 'C')).toBe(false);
+  expect(matches('copies', 'A', '0')).toBe(false);
 });
 
-it('keeps substitution separate from the expression and formats relation values with union and product', () => {
-  const expression = '(`Disk1.copies)';
-  const { bindings, evaluations } = presentViolation({
-    formula,
-    cases: [
-      {
-        bindings: [{ variable: 'd', atom: 'Disk1' }],
-        evaluations: [
-          {
-            expression,
-            value: [['Replica0'], ['Replica1']],
-            multiplicity: 'lone'
-          },
-          {
-            expression: 'copies',
-            value: [
-              ['Disk0', 'Replica0'],
-              ['Disk1', 'Replica1']
-            ]
-          },
-          { expression: '#copies', value: 2 }
-        ]
-      }
-    ]
-  });
-  expect(bindings).toEqual([{ variable: 'd', atom: 'Disk1' }]);
-  expect(evaluations[0]).toMatchObject({
-    expression,
-    valueText: 'Replica0 + Replica1',
-    cardinality: 'This value contains 2 atoms.'
-  });
-  expect(evaluations[1]).toMatchObject({
-    valueText: 'Disk0 -> Replica0 + Disk1 -> Replica1',
-    cardinality: 'This value contains 2 tuples.'
-  });
-  expect(evaluations[2]).toEqual({
-    expression: '#copies',
-    valueText: '2',
-    omitted: 0
-  });
+it('uses union and product syntax for tuples and distinguishes scalar values', () => {
+  expect(
+    formatValue([
+      ['D0', 'R0'],
+      ['D1', 'R1']
+    ]).text
+  ).toBe('D0 -> R0 + D1 -> R1');
+  expect(formatValue([])).toEqual({ text: 'none', omitted: 0 });
+  expect(formatValue(false)).toEqual({ text: 'false', omitted: 0 });
+  expect(formatValue(2)).toEqual({ text: '2', omitted: 0 });
 });
 
-it('does not invent evidence when the provider has no evaluated examples', () => {
-  expect(presentViolation({ formula, cases: [] })).toEqual({
-    bindings: [],
-    evaluations: [],
-    caseCount: 0,
-    atoms: [],
-    edges: []
-  });
+it('does not invent evidence when the provider supplies only source or a scalar', () => {
+  expect(diagramEvidence([{ formula, cases: [] }]).atoms).toEqual([]);
+  expect(
+    hasDiagramEvidence({
+      bindings: [],
+      evaluations: [{ expression: 'p', value: false }]
+    })
+  ).toBe(false);
 });

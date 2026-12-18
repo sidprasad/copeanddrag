@@ -10,12 +10,13 @@ const NavDatumInfo = () => {
 
   if (mainView !== 'GraphView' || !datum) return null;
 
-  const command = datum.parsed?.command;
+  const diagnostic = datum.nearMiss || datum.nearMissOptions;
+  const command = diagnostic ? datum.generatorName : datum.parsed?.command;
 
   return (
     <div className='flex min-w-0 max-w-[40vw] items-center gap-2 text-xs'>
       <span className='truncate text-ink-faint' title={datum.id}>
-        ID: {datum.id}
+        {diagnostic ? 'Original UNSAT' : `ID: ${datum.id}`}
       </span>
       {command && (
         <span className='truncate text-ink-muted' title={command}>

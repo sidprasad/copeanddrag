@@ -1,5 +1,6 @@
 export interface ProviderState {
   connected: boolean;
+  statefulEvaluation: boolean;
   providerName: string;
   providerGenerators: string[] | undefined;
   features: string[];
@@ -11,6 +12,7 @@ export interface ProviderState {
 export const newProviderState = (): ProviderState => {
   return {
     connected: false,
+    statefulEvaluation: false,
     providerName: 'unknown provider',
     providerGenerators: undefined,
     features: []

@@ -2,6 +2,7 @@ import { PaneTitle } from '@/sterling-ui';
 import { useSterlingSelector } from '../../../../state/hooks';
 import {
   selectActiveDatum,
+  selectEvaluationState,
   selectDatumIsStateful,
   selectDatumIsStatefulProjected
 } from '../../../../state/selectors';
@@ -17,10 +18,13 @@ const EvaluatorDrawer = () => {
       : false
   );
 
+  const state = useSterlingSelector(s => datum && selectEvaluationState(s, datum));
   if (!datum) return null;
   return (
     <div className='absolute inset-0 flex flex-col'>
-      {isTemporal && <TemporalEvaluatorNotice />}
+      {state !== undefined ? (
+        <div role="status" className="px-3 pt-2 text-xs text-ink-muted">Evaluating at state {state}</div>
+      ) : isTemporal && <TemporalEvaluatorNotice />}
       <EvaluatorInput datum={datum} />
       <EvaluatorExpressions datum={datum} />
     </div>

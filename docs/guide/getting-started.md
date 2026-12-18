@@ -40,10 +40,34 @@ Each fixture is exposed as a Sterling "generator" — pick one in the Explorer t
 
 ## Explain a Forge UNSAT result
 
-Run your Forge model as usual. In Cope and Drag, select an UNSAT command in **Explorer** and click **Find a counterfactual**. A counterfactual is an instance that becomes possible when a minimal set of source rules is relaxed; the original command remains UNSAT. **Choose rules that must hold** lets you keep individual source rules enforced during the search. This action is available when the Forge provider advertises diagnostic support for a static relational run or check.
+Run a static relational command in **Explorer**. When Forge reports UNSAT
+and supplies rules it can relax, the first counterfactual opens automatically.
+The original command remains UNSAT. The diagram shows an instance that becomes
+possible when the indicated clauses are relaxed within the same bounds.
 
-To try the review branches before the next bundled UI update, start `yarn dev:forge` in this checkout. In a second terminal here, run `racket demos/near-miss/storage.frg -O run_sterling serve -O sterling_port 17100`. Open [the local CnD visualizer](http://localhost:8081/?17100) and select **placement**. With both source rules available to relax, one counterfactual stores two replicas on one disk. **Find another counterfactual** keeps disk separation and leaves replicas unstored. Each instance highlights the available atom and relation evidence. Restoring any one of its relaxed rules makes the command UNSAT again within the original bounds.
+To try the storage example, start `yarn dev:forge` in this checkout. In another
+terminal, run `racket demos/near-miss/storage.frg -O run_sterling serve -O sterling_port 17100`.
+Open the [local viewer](http://localhost:8081/?17100) and run **placement**.
 
-The explanation places the requirement in a schematic `pred name { ... }` excerpt when its predicate is known, alongside the instance binding and evaluated expression. Ellipses mark surrounding source context that was not supplied. The displayed requirement is the expanded formula reported by Forge, rather than an exact copy of the original declaration. Its file location points back to the model. A short note identifies the requirement being relaxed to resolve the conflict. Hover over the code or controls for additional context. **Instance binding** identifies which atom Forge used for a quantified rule variable in the reported evidence; it is not a source assignment or a new constraint. The evaluated expression retains Forge’s backtick notation for atom references. Results use instance labels and relational notation: `Replica0 + Replica1` for a union, `Disk0 -> Replica0` for a tuple, and `none` for an empty value. These values describe the counterfactual, not source declarations or new bounds. Only the first reported binding and up to eight tuples per expression are displayed and highlighted; abbreviated results are labeled explicitly.
+- The first diagram puts two replicas on one disk. Compare the highlighted
+  edges with the `lone d.copies` clause in `separated`.
+- **Next** finds a different minimal set of relaxed clauses. In the second
+  diagram, the disks stay separate and replicas are missing from storage.
+  **Previous** returns to the first diagram. The last diagram stays visible
+  when there are no more rule sets.
+- Open **Rules** and check each clause that must hold. Unchecked clauses
+  may still hold. With both rules checked, no counterfactual exists.
+  Uncheck one and try again. The optional UNSAT core is also under **Rules**.
 
-**Find another counterfactual** searches for a different minimal set of relaxed rules under the same kept rules. It does not simply generate another instance for the current relaxation. When the search is exhausted, the last diagram stays visible. Use **Back to rule selection** to choose which rules must hold in a new search.
+Each clause appears with its source location when available. Forge sends
+expanded formulas. A binding such as `d = Disk1` identifies the atom used to
+evaluate the clause. The result `none` denotes the empty relation.
+
+The graph initially highlights all reported evidence. When several clauses
+or bindings are available, select one with a crosshair to isolate its atoms
+and edges. Select it again or choose **Show all evidence** to restore the
+overview. Each counterfactual remembers its selection.
+
+Expand long lists to see the remaining bindings or tuples. Collapsing the
+text leaves the highlights unchanged. Only direct binary field reads can
+identify specific edges.

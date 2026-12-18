@@ -7,6 +7,7 @@ import {
   useSterlingSelector
 } from '../../../../state/hooks';
 import {
+  selectEvaluationState,
   selectEvaluatorExpressions,
   selectEvaluatorIsEnabled,
   selectNextExpressionId
@@ -20,6 +21,7 @@ const EvaluatorInput = (props: EvaluatorInputProps) => {
   const { datum } = props;
   const [value, setValue] = useState<string>('');
   const [history, setHistory] = useState<number | null>(null);
+  const state = useSterlingSelector(s => selectEvaluationState(s, datum));
   const active = useSterlingSelector(selectEvaluatorIsEnabled);
   const nextExpressionId = useSterlingSelector(selectNextExpressionId);
   const expressions = useSterlingSelector((state) =>
@@ -27,13 +29,13 @@ const EvaluatorInput = (props: EvaluatorInputProps) => {
   );
   const dispatch = useSterlingDispatch();
 
-  const handleChange = useCallback((event) => {
+  const handleChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     setHistory(null);
     setValue(event.target.value);
   }, []);
 
   const handleKeyDown = useCallback(
-    (event) => {
+    (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (
         event.altKey ||
         event.ctrlKey ||
@@ -59,21 +61,23 @@ const EvaluatorInput = (props: EvaluatorInputProps) => {
   );
 
   const handleSubmit = useCallback(
-    (event) => {
+    (event: React.FormEvent) => {
       event.preventDefault();
-      if (value.length > 0) {
+      const expression = history === null ? value : expressions[history]?.expression;
+      if (expression && active) {
         dispatch(
           evalRequested({
             id: `${nextExpressionId}`,
             datumId: datum.id,
-            expression: value
+            expression,
+            ...(state === undefined ? {} : { state })
           })
         );
         setValue('');
         setHistory(null);
       }
     },
-    [datum, nextExpressionId, value]
+    [datum, nextExpressionId, value, history, expressions, state, active, dispatch]
   );
 
   const iconColor = active ? 'gray.500' : 'gray.300';
@@ -88,10 +92,11 @@ const EvaluatorInput = (props: EvaluatorInputProps) => {
         </span>
         <input
           className='h-[35px] text-xs placeholder:italic placeholder:text-ink-faint placeholder:text-xs block bg-surface w-full border-b border-rule focus:border-rule py-2 pl-9 pr-3 focus:outline-none'
+          aria-label="Expression"
           placeholder={placeholder}
           type='text'
           disabled={!active}
-          value={history === null ? value : expressions[history].expression}
+          value={history === null ? value : expressions[history]?.expression ?? ''}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
         />
