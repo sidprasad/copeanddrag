@@ -154,8 +154,12 @@
   cursor: inherit;
 }
 .cf-muted,
+.cf-values-label,
 .cf-source {
   color: var(--ccd-ink-muted);
+}
+.cf-location {
+  color: color-mix(in srgb, var(--ccd-info) 32%, var(--ccd-ink-faint));
 }
 .cf-panel code {
   font-family: 'Fira Code VF', 'Fira Code', ui-monospace, Menlo, monospace;
@@ -205,12 +209,23 @@
 .cf-clauses .cf-bindings {
   padding: 0 0 10px;
 }
+.cf-values {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 16px;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--ccd-ink) 4%, var(--ccd-surface));
+}
+.cf-values-label {
+  font-size: 12px;
+}
 .cf-binding {
+  grid-column: 2;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 2px 20px;
-  padding: 5px 8px;
-  background: color-mix(in srgb, var(--ccd-ink) 4%, var(--ccd-surface));
+  padding: 5px 0;
 }
 .cf-binding + .cf-binding {
   border-top: 1px solid var(--ccd-rule);
@@ -276,6 +291,10 @@
   }
 }
 @media (max-width: 480px) {
+  .cf-values {
+    display: block;
+    padding-top: 4px;
+  }
   .cf-result {
     width: 78px;
   }

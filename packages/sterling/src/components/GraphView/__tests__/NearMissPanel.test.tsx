@@ -121,13 +121,14 @@ it('opens the first instance once, with the source, bindings and requirements in
   expect(document.querySelectorAll('.cf-clause > code')[1].textContent).toBe(
     rules[1].text
   );
-  expect(screen.getByText('list.als:5')).toBeTruthy();
+  expect(screen.getByText('list.als:5').title).toBe('list.als');
   expect(status()).toEqual(['Holds', 'Relaxed']);
   expect(check(0).checked).toBe(false);
   expect(check(1).checked).toBe(false);
   expect(find().disabled).toBe(true);
-  expect(screen.getByText('n = Node$2')).toBeTruthy();
-  expect(screen.getByText('n.next = none')).toBeTruthy();
+  const values = screen.getByText('Instance values').parentElement;
+  expect(values?.contains(screen.getByText('n = Node$2'))).toBe(true);
+  expect(values?.contains(screen.getByText('n.next = none'))).toBe(true);
   expect(screen.queryByText('Highlight')).toBeNull();
   expect(screen.queryByText('Rules')).toBeNull();
   expect(
@@ -141,6 +142,7 @@ it('opens the first instance once, with the source, bindings and requirements in
   ).toBe(false);
   fireEvent.click(screen.getByText('Relaxed'));
   expect(screen.queryByText('n = Node$2')).toBeNull();
+  expect(screen.queryByText('Instance values')).toBeNull();
   fireEvent.click(screen.getByText('Relaxed'));
   expect(screen.getByText('n.next = none')).toBeTruthy();
   expect(requests).toHaveLength(1);

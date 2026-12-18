@@ -34,7 +34,11 @@ function Clause({ rule }: { rule: NearMissFormula }) {
         <span className='cf-source'>
           {rule.signature && <code>sig {rule.signature}</code>}
           {rule.predicate && <code>pred {rule.predicate}</code>}
-          {location && <span title={rule.file || undefined}>{location}</span>}
+          {location && (
+            <span className='cf-location' title={rule.file || undefined}>
+              {location}
+            </span>
+          )}
         </span>
       )}
     </div>
@@ -65,32 +69,35 @@ function Bindings({ cases }: { cases: BindingCase[] }) {
   const long = cases.length > 3;
   return (
     <>
-      {(long && !all ? cases.slice(0, 1) : cases).map(
-        ({ bindings, evaluations }, i) => (
-          <div className='cf-binding' key={i}>
-            {bindings.map(({ variable, atom }, j) => (
-              <code key={j}>
-                {variable} = {atom}
-              </code>
-            ))}
-            {evaluations.map((item, j) => {
-              // Alloy can also evaluate a bound variable as a singleton relation.
-              const value = item.value;
-              if (
-                Array.isArray(value) &&
-                value.length === 1 &&
-                value[0].length === 1 &&
-                bindings.some(
-                  (b) =>
-                    b.variable === item.expression && b.atom === value[0][0]
+      <div className='cf-values'>
+        <span className='cf-values-label'>Instance values</span>
+        {(long && !all ? cases.slice(0, 1) : cases).map(
+          ({ bindings, evaluations }, i) => (
+            <div className='cf-binding' key={i}>
+              {bindings.map(({ variable, atom }, j) => (
+                <code key={j}>
+                  {variable} = {atom}
+                </code>
+              ))}
+              {evaluations.map((item, j) => {
+                // Alloy can also evaluate a bound variable as a singleton relation.
+                const value = item.value;
+                if (
+                  Array.isArray(value) &&
+                  value.length === 1 &&
+                  value[0].length === 1 &&
+                  bindings.some(
+                    (b) =>
+                      b.variable === item.expression && b.atom === value[0][0]
+                  )
                 )
-              )
-                return null;
-              return <Evaluation item={item} key={j} />;
-            })}
-          </div>
-        )
-      )}
+                  return null;
+                return <Evaluation item={item} key={j} />;
+              })}
+            </div>
+          )
+        )}
+      </div>
       {long && (
         <button aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? 'Show fewer bindings' : `Show all ${cases.length} bindings`}
